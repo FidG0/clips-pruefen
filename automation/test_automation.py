@@ -320,7 +320,7 @@ class WunschSlots(unittest.TestCase):
         voll = ["2026-11-26T15:00:00+00:00", "2026-11-26T18:00:00+00:00", "2026-11-26T19:30:00+00:00"]
         self.assertIn("belegt", p("2026-11-26T20:30", voll))
 
-    def _lauf(self, kommentar, geplant=()):
+    def _lauf(self, kommentar, geplant=(), karte=None):
         import os
         import posten
 
@@ -337,8 +337,8 @@ class WunschSlots(unittest.TestCase):
 
             def holen(self, t, q):
                 return [{"id": 9, "karte_id": "k9", "kommentar": kommentar, "titel": None,
-                         "karten": {"titel": "NPC fährt gegen Laterne", "kanal": "Zarbex", "datei": "a.mp4",
-                                    "checks": {"ton_sync": {"status": "gruen"}}}}]
+                         "karten": karte or {"titel": "NPC fährt gegen Laterne", "kanal": "Zarbex", "datei": "a.mp4",
+                                             "checks": {"ton_sync": {"status": "gruen"}}}}]
 
         alt = posten.Supabase
         posten.Supabase = FakeSb
@@ -367,17 +367,18 @@ class WunschSlots(unittest.TestCase):
         self.assertNotEqual(z[0]["slot_utc"], ziel.isoformat())
         self.assertIn("Wunsch-Slot ging nicht", z[0]["hinweis"])
 
-    def test_bonus_nur_auf_wunsch(self):
-        jetzt = dt.datetime(2026, 11, 24, 21, 0, tzinfo=BER).astimezone(UTC)   # nur 22:00 (Bonus) übrig
+    def test_bonus_nur_auf_wunsch(self):   # 28.11. (P07): 22:00 ist gar kein Slot mehr, auch nicht auf Wunsch
+        jetzt = dt.datetime(2026, 11, 24, 21, 0, tzinfo=BER).astimezone(UTC)
         self.assertEqual(lib.naechster_slot(set(), jetzt).astimezone(BER).day, 25)
-        self.assertIsNone(lib.slot_pruefen(lib.slot_aus_lokal("2026-11-24T22:00"), set(), jetzt))
+        self.assertIn("kein Posting-Slot", lib.slot_pruefen(lib.slot_aus_lokal("2026-11-24T22:00"), set(), jetzt))
 
     def test_vier_pro_tag(self):   # 28.11. Marvin: nur noch 4 Clips am Tag, auch kein Bonus obendrauf
         tag = ["2026-11-27T" + s for s in ("13:00", "16:00", "19:00", "20:30")]
         belegt = {lib.slot_aus_lokal(z).isoformat() for z in tag}
-        self.assertIn("4 Posts", lib.slot_pruefen(lib.slot_aus_lokal("2026-11-27T22:00"), belegt, self.jetzt))
+        self.assertIn("kein Posting-Slot", lib.slot_pruefen(lib.slot_aus_lokal("2026-11-27T22:00"), belegt, self.jetzt))
         drei = set(list(sorted(belegt))[:3])
-        self.assertIsNone(lib.slot_pruefen(lib.slot_aus_lokal("2026-11-27T22:00"), drei, self.jetzt))
+        self.assertIsNone(lib.slot_pruefen(lib.slot_aus_lokal("2026-11-27T20:30"), drei, self.jetzt))
+        self.assertIn("4 Posts", lib.slot_pruefen(lib.slot_aus_lokal("2026-11-27T20:30"), drei | {"2026-11-27T09:00:00+00:00"}, self.jetzt))   # Hand-Post 10 Uhr zählt mit
 
     def test_buffer_free_grenze(self):
         zukunft = [{"plattform": "tiktok", "status": "geplant", "slot_utc": (self.jetzt + dt.timedelta(hours=i + 1)).isoformat()} for i in range(10)]
@@ -390,23 +391,27 @@ class WunschSlots(unittest.TestCase):
     def test_sofort_regeln(self):
         j = self.jetzt   # 13:00 Berlin
         g = lambda z, **x: {"plattform": "tiktok", "status": "geplant", "slot_utc": lib.slot_aus_lokal(z).isoformat(), **x}  # noqa: E731
-        t, grund = lib.sofort_slot([], "tiktok", j)
+        t, grund = lib.sofort_slot([], "tiktok", j)   # 28.11. (P07): Bonus jetzt ist im Standard abgeschaltet
+        self.assertIsNone(t)
+        self.assertIn("abgeschaltet", grund)
+        an = {**lib.CONFIG, "bonus_sofort_an": True, "bonus_slots": ["22:00"]}   # alter Weg nur mit Schalter
+        t, grund = lib.sofort_slot([], "tiktok", j, an)
         self.assertIsNone(grund)
         self.assertEqual(t, j + dt.timedelta(minutes=5))
         # 25.11. abends: nie mehr gesperrt, nur Warnungen
-        self.assertEqual(lib.sofort_slot([g("2026-11-25T13:30")], "tiktok", j), (j + dt.timedelta(minutes=5), None))
-        self.assertIn("Abstand", " ".join(lib.sofort_warnungen([g("2026-11-25T13:30")], "tiktok", j)))
-        self.assertIn("schon einen Bonus", " ".join(lib.sofort_warnungen([g("2026-11-25T22:00")], "tiktok", j)))
-        self.assertIn("schon einen Bonus", " ".join(lib.sofort_warnungen([g("2026-11-25T10:00", bonus=True)], "tiktok", j)))
-        self.assertEqual(lib.sofort_warnungen([g("2026-11-25T22:00")], "youtube", j), [])
+        self.assertEqual(lib.sofort_slot([g("2026-11-25T13:30")], "tiktok", j, an), (j + dt.timedelta(minutes=5), None))
+        self.assertIn("Abstand", " ".join(lib.sofort_warnungen([g("2026-11-25T13:30")], "tiktok", j, an)))
+        self.assertIn("schon einen Bonus", " ".join(lib.sofort_warnungen([g("2026-11-25T22:00")], "tiktok", j, an)))
+        self.assertIn("schon einen Bonus", " ".join(lib.sofort_warnungen([g("2026-11-25T10:00", bonus=True)], "tiktok", j, an)))
+        self.assertEqual(lib.sofort_warnungen([g("2026-11-25T22:00")], "youtube", j, an), [])
         self.assertEqual(lib.wunsch_slots(lib.wunsch_kommentar({"tiktok": "sofort"})), {"tiktok": "sofort"})
 
-    def test_sofort_im_job(self):
+    def test_sofort_im_job(self):   # 28.11. (P07): „sofort“ wird zum nächsten normalen Slot, kein Bonus, mit Hinweis
         z = self._lauf("[posten] slot:tiktok=sofort slot:youtube=sofort")
-        self.assertEqual(sorted(e["plattform"] for e in z), ["tiktok", "youtube"])
-        self.assertTrue(all(e.get("bonus") for e in z))
-        frueh = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=20)
-        self.assertTrue(all(dt.datetime.fromisoformat(e["slot_utc"]) < frueh for e in z))
+        self.assertIn("tiktok", [e["plattform"] for e in z])
+        self.assertFalse(any(e.get("bonus") for e in z))
+        self.assertTrue(all("abgeschaltet" in (e.get("hinweis") or "") for e in z))
+        self.assertTrue(all(dt.datetime.fromisoformat(e["slot_utc"]).astimezone(BER).strftime("%H:%M") in lib.CONFIG["slots"] for e in z))
 
     def test_ohne_wunsch_alle_plattformen(self):
         self.assertEqual(sorted(e["plattform"] for e in self._lauf("[posten]")), ["instagram", "tiktok"])
@@ -1686,6 +1691,107 @@ class SperrTabelle(unittest.TestCase):
         self.assertIsNone(lib.checks_sperre(k))
         self.assertIsNone(lib.sperrgrund(k))
 
+
+class KalenderRegeln(unittest.TestCase):
+    """28.11. (P07, Schritt 9a und Frische zuerst): Kalender-Regeln festnageln."""
+    jetzt = dt.datetime(2026, 11, 26, 8, 0, tzinfo=BER).astimezone(UTC)   # Do 08:00 Berlin
+
+    def g(self, lokal, streamer="Zarbex", plattform="tiktok", **x):
+        t = lib.slot_aus_lokal(lokal)
+        return {"plattform": plattform, "status": "geplant", "slot_utc": t.isoformat(), "kanal": streamer,
+                "titel": f"{streamer} Clip {lokal}", "slot_lokal": lokal, **x}
+
+    def test_frischer_clip_bekommt_naechsten_slot(self):
+        alt = [self.g("2026-11-26T13:00", vorrat=True), self.g("2026-11-26T16:00", "Rewi", vorrat=True)]
+        slot, log = lib.frisch_vorziehen(alt, "tiktok", self.jetzt)
+        self.assertEqual(slot.astimezone(BER).strftime("%d %H:%M"), "26 13:00")
+        self.assertEqual(len(log), 2)
+
+    def test_alter_vorrat_rueckt_nach(self):
+        alt = [self.g("2026-11-26T13:00", vorrat=True), self.g("2026-11-26T16:00", "Rewi", vorrat=True),
+               self.g("2026-11-26T19:00", "Papaplatte")]   # bei Buffer: wird nie verschoben
+        lib.frisch_vorziehen(alt, "tiktok", self.jetzt)
+        self.assertEqual([lib._utc(x["slot_utc"]).astimezone(BER).strftime("%d %H:%M") for x in alt],
+                         ["26 16:00", "26 20:30", "26 19:00"])
+        self.assertIn("rückt nach", alt[0]["hinweis"])
+        self.assertIn("frischer Clip Vorrang", alt[1]["hinweis"])
+        self.assertNotIn("hinweis", alt[2])
+
+    def test_streamer_regel_bleibt(self):
+        geplant = [self.g("2026-11-26T13:00", "Zarbex")]
+        belegt = {x["slot_utc"] for x in geplant}
+        s = lib.naechster_slot(belegt, self.jetzt, plattform="tiktok", streamer={"zarbex"}, geplant=geplant)
+        self.assertEqual(s.astimezone(BER).strftime("%H:%M"), "19:00")   # 16:00 wäre direkt nach Zarbex
+        s = lib.naechster_slot(belegt, self.jetzt, plattform="tiktok", streamer={"rewi"}, geplant=geplant)
+        self.assertEqual(s.astimezone(BER).strftime("%H:%M"), "16:00")
+        nur_zarbex = [self.g(f"2026-11-{d}T{h}", "Zarbex") for d in range(26, 31) for h in ("13:00", "19:00")]
+        s = lib.naechster_slot({x["slot_utc"] for x in nur_zarbex}, self.jetzt, plattform="tiktok", streamer={"zarbex"},
+                               geplant=nur_zarbex)
+        self.assertEqual(s.astimezone(BER).strftime("%d %H:%M"), "01 13:00")   # erster Slot ohne Zarbex daneben
+
+    def test_grenze_4_bleibt(self):
+        voll = [self.g(f"2026-11-26T{h}", n, vorrat=True) for h, n in (("13:00", "A"), ("16:00", "B"), ("19:00", "C"), ("20:30", "D"))]
+        lib.frisch_vorziehen(voll, "tiktok", self.jetzt)
+        tage = [lib._utc(x["slot_utc"]).astimezone(BER).date() for x in voll] + [dt.date(2026, 11, 26)]   # + frischer Clip
+        self.assertLessEqual(max(tage.count(t) for t in set(tage)), 4)
+        self.assertEqual(lib._utc(voll[-1]["slot_utc"]).astimezone(BER).strftime("%d %H:%M"), "27 13:00")
+
+    def test_kalender_genau_4_slots_kein_22(self):
+        self.assertEqual(lib.CONFIG["slots"], ["13:00", "16:00", "19:00", "20:30"])
+        self.assertEqual(lib.CONFIG.get("bonus_slots"), [])
+        self.assertEqual(lib.CONFIG["max_posts_pro_tag"], 4)
+        belegt, zeiten = set(), []
+        for _ in range(9):
+            s = lib.naechster_slot(belegt, self.jetzt, plattform="tiktok")
+            belegt.add(s.isoformat())
+            zeiten.append(s.astimezone(BER).strftime("%d %H:%M"))
+        self.assertEqual(zeiten[:5], ["26 13:00", "26 16:00", "26 19:00", "26 20:30", "27 13:00"])
+        self.assertFalse(any(z.endswith("22:00") for z in zeiten))
+
+    def test_kalender_reels_24h_nach_tiktok(self):
+        z = WunschSlots()._lauf("[posten]")
+        t = {e["plattform"]: dt.datetime.fromisoformat(e["slot_utc"]) for e in z}
+        self.assertGreaterEqual(t["instagram"] - t["tiktok"], dt.timedelta(hours=24))
+
+    def test_kalender_gesperrte_plattform_bleibt_leer(self):
+        k = {"titel": "NPC fährt gegen Laterne", "kanal": "Zarbex", "datei": "a.mp4",
+             "checks": {"ton_sync": {"status": "gruen"}, "reupload_tor": {"gesperrt": ["reels"]}}}
+        z = WunschSlots()._lauf("[posten]", karte=k)
+        self.assertEqual(sorted(e["plattform"] for e in z), ["tiktok"])   # Reels leer, kein anderer Clip doppelt
+
+    def test_kalender_frisch_im_job_vor_vorrat(self):   # Abnahme-Probe: 3 Stunden alt vorne, 3 Tage alt dahinter
+        import time
+        s0 = lib.naechster_slot(set(), plattform="tiktok")
+        s1 = lib.naechster_slot({s0.isoformat()}, plattform="tiktok")
+        vorrat = [self.g(s.astimezone(BER).strftime("%Y-%m-%dT%H:%M"), n, vorrat=True) for s, n in ((s0, "Rewi"), (s1, "Papaplatte"))]
+        basis = {"titel": "NPC fährt gegen Laterne", "kanal": "Zarbex", "datei": "a.mp4"}
+        frisch = WunschSlots()._lauf("[posten]", vorrat, {**basis, "checks": {"ton_sync": {"status": "gruen"},
+                                                                              "moment_zeit": time.time() - 3 * 3600}})
+        alt = WunschSlots()._lauf("[posten]", vorrat, {**basis, "checks": {"ton_sync": {"status": "gruen"},
+                                                                           "moment_zeit": time.time() - 3 * 86400}})
+        s_frisch = next(dt.datetime.fromisoformat(e["slot_utc"]) for e in frisch if e["plattform"] == "tiktok")
+        s_alt = next(dt.datetime.fromisoformat(e["slot_utc"]) for e in alt if e["plattform"] == "tiktok")
+        self.assertLessEqual(s_frisch, lib._utc(vorrat[0]["slot_utc"]))
+        self.assertGreater(s_alt, lib._utc(vorrat[1]["slot_utc"]))
+        self.assertTrue(lib.ist_frisch({"checks": {"moment_zeit": time.time() - 3600}}))
+        self.assertFalse(lib.ist_frisch({"checks": {"moment_zeit": time.time() - 3 * 86400}}))
+        self.assertFalse(lib.ist_frisch({}))
+
+    def test_youtube_warte_hoechstens_4(self):
+        import posten
+        r = {**lib.regeln(), "youtube_pro_tag": 9, "youtube_entscheid_stunden": 12}
+        jetzt = dt.datetime(2026, 11, 26, 7, 0, tzinfo=UTC)
+        warte = [{"auftrag_id": i, "karte_id": f"k{i}", "titel": f"C{i}", "wert": 50 + i, "ab_utc": "2026-11-26T00:00:00+00:00",
+                  "erstellt": "2026-11-25T20:00:00+00:00", "teile": {}} for i in range(8)]
+        z = {"geplant": [], "youtube_warte": warte}
+        cfg = {**lib.CONFIG, "plattformen": {**lib.CONFIG.get("plattformen", {}), "youtube": {"max_posts_pro_tag": 9}}}
+        tage = []
+
+        def senden(w, slot):
+            tage.append(slot.astimezone(BER).date())
+            return {"status": "geplant", "slot_utc": slot.isoformat(), "plattform": "youtube", "slot_lokal": "", "titel": w["titel"]}
+        posten.youtube_warte_planen(z, r, jetzt, senden, True, [], cfg)
+        self.assertLessEqual(max(tage.count(t) for t in set(tage)), 4)
 
 # ---------------------------------------------------------------- P07 Teil C (28.11.2026): Zahlen und Alarme
 class _FalscheYT:

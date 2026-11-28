@@ -16,7 +16,7 @@ import urllib.parse
 import urllib.request
 from zoneinfo import ZoneInfo
 
-from lib import (CONFIG, Buffer, Supabase, YouTube, buffer_frei, vorrat_nachschieben, fremde_posts, fremd_doppelt, vorrat_ausweichen, clip_wert, regeln, strike_sperre, ist_bonus, sofort_slot, sofort_warnungen, format_von, live, metadata_bauen,
+from lib import (CONFIG, Buffer, Supabase, YouTube, buffer_frei, frisch_vorziehen, ist_frisch, nachbar_gleicher_streamer, streamer_von, tagesgrenze, vorrat_nachschieben, fremde_posts, fremd_doppelt, vorrat_ausweichen, clip_wert, regeln, strike_sperre, ist_bonus, sofort_slot, sofort_warnungen, format_von, live, metadata_bauen,
                  naechster_slot, slot_pruefen, sperrgrund, texte_aus_kommentar, texte_bauen, texte_pruefen, texte_text, titel_typ,
                  wunsch_slots, RAUSNEHMEN, RUECKZUG, rueckzug_art, rueckzug_plattformen)
 
@@ -442,7 +442,7 @@ def youtube_warte_planen(zustand, r, jetzt, senden, ist_live, probe, cfg=CONFIG)
             break   # für diesen Tag wird noch nicht entschieden, vielleicht kommen bessere Clips
         tag_belegt = {g["slot_utc"] for g in alle if g.get("plattform") == "youtube" and g.get("status") in ("geplant", "gesendet", "probelauf")
                       and dt.datetime.fromisoformat(g["slot_utc"].replace("Z", "+00:00")).astimezone(tz).date() == datum}
-        frei = r["youtube_pro_tag"] - len(tag_belegt)
+        frei = min(r["youtube_pro_tag"], cfg["max_posts_pro_tag"]) - len(tag_belegt)   # 28.11.: höchstens 4 am Tag
         tagesende = dt.datetime(datum.year, datum.month, datum.day, 23, 59, tzinfo=tz)
         kandidaten = sorted([w for w in warte if dt.datetime.fromisoformat(w["ab_utc"]) <= tagesende], key=lambda w: -w["wert"])
         for w in kandidaten[:max(0, frei)]:
@@ -716,18 +716,38 @@ def main():
         if warte_youtube:
             reihe.remove("youtube")
             ziel = [p for p in ziel if p != "youtube"]
+        streamer = streamer_von(k)
+        frisch = ist_frisch(k)
         for p in reihe:
             if wunsch.get(p) == "sofort":   # Bonus jetzt: geht immer in wenigen Minuten raus (25.11. abends, Marvin)
-                warn = sofort_warnungen(zustand["geplant"] + probe + fremd, p)
-                slots[p] = sofort_slot(zustand["geplant"] + probe, p)[0]
-                if warn:
-                    hinweise[p] = "Bonus trotz Hinweis gepostet: " + " ".join(warn)
-                continue
+                t_sofort, grund_sofort = sofort_slot(zustand["geplant"] + probe, p)
+                if t_sofort is not None:
+                    warn = sofort_warnungen(zustand["geplant"] + probe + fremd, p)
+                    slots[p] = t_sofort
+                    if warn:
+                        hinweise[p] = "Bonus trotz Hinweis gepostet: " + " ".join(warn)
+                    continue
+                wunsch.pop(p)   # 28.11.: Bonus jetzt abgeschaltet -> normaler nächster Slot, mit Hinweis
+                hinweise[p] = grund_sofort
             grund_slot = slot_pruefen(wunsch[p], belegt[p], plattform=p) if p in wunsch else None
             ab = None
             if p not in wunsch and p != "tiktok" and slots.get("tiktok"):
                 ab = slots["tiktok"] + dt.timedelta(hours=r["versatz_stunden"].get(p, 0))
-            slots[p] = wunsch[p] if p in wunsch and grund_slot is None else naechster_slot(belegt[p], plattform=p, ab_utc=ab)
+            kalender = zustand["geplant"] + probe + fremd
+            slots[p] = wunsch[p] if p in wunsch and grund_slot is None else naechster_slot(belegt[p], plattform=p, ab_utc=ab,
+                                                                                           streamer=streamer, geplant=kalender)
+            if frisch and p not in wunsch:   # 28.11. (P07, Frische zuerst): frischer Moment vor älterem Vorrat
+                liste = [dict(g) for g in zustand["geplant"]]   # Kopie: übernommen wird nur, wenn der frische Slot gilt
+                s_frisch, rueck = frisch_vorziehen(liste, p, ab_utc=ab)
+                if s_frisch and s_frisch < slots[p] and not nachbar_gleicher_streamer(
+                        s_frisch, streamer, [g for g in liste + probe + fremd if g.get("slot_utc") != s_frisch.isoformat()], p):
+                    slots[p] = s_frisch
+                    if ist_live:
+                        zustand["geplant"][:] = liste
+                    belegt[p] = belegte_slots(liste + probe + fremd, p)
+                    hinweise[p] = ((hinweise.get(p) or "") + " Frischer Clip: Vorrang vor älterem Vorrat.").strip()
+                    for zeile in rueck:
+                        print(zeile)
             if grund_slot:
                 hinweise[p] = "Wunsch-Slot ging nicht (" + grund_slot + "), nächster freier genommen."
         for p in ziel:
@@ -738,6 +758,8 @@ def main():
             e["teile"] = teile
             if p in wunsch:
                 e["wunsch"] = True
+            if frisch:
+                e["frisch"] = True
             if wunsch.get(p) == "sofort" or ist_bonus(slot):
                 e["bonus"] = True
             if hinweise.get(p):
