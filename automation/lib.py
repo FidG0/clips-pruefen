@@ -1150,6 +1150,39 @@ class YouTube:
         return {v["id"]: {"privacy": v["status"].get("privacyStatus"), "publishAt": v["status"].get("publishAt"),
                           "upload": v["status"].get("uploadStatus")} for v in json.loads(roh).get("items", [])}
 
+    def eigene_video_ids(self, max_ids=50):
+        """P07 Teil C: die neuesten Videos des eigenen Kanals (Upload-Liste), egal ob direkt oder über Buffer hochgeladen.
+        2 Einheiten (channels.list + playlistItems.list)."""
+        _, _, roh = _roh(f"{YT_API}/channels?part=contentDetails&mine=true", kopf=self._kopf(), timeout=60)
+        kanaele = json.loads(roh).get("items") or []
+        if not kanaele:
+            return []
+        liste = kanaele[0]["contentDetails"]["relatedPlaylists"]["uploads"]
+        _, _, roh = _roh(f"{YT_API}/playlistItems?part=contentDetails&maxResults={min(50, max_ids)}&playlistId={urllib.parse.quote(liste)}",
+                         kopf=self._kopf(), timeout=60)
+        return [i["contentDetails"]["videoId"] for i in json.loads(roh).get("items", [])][:max_ids]
+
+    def videos_statistik(self, ids):
+        """P07 Teil C: videos.list mit statistics, contentDetails, status, snippet für beliebig viele IDs, 50 je Aufruf
+        (1 Einheit je Aufruf). {id: {views, likes, comments, alter_gesperrt, privacy, titel, veroeffentlicht}}.
+        Zahlen, die YouTube nicht liefert (z. B. Likes ausgeblendet), bleiben None, nie 0."""
+        aus = {}
+        ids = [i for i in dict.fromkeys(ids) if i]
+        for start in range(0, len(ids), 50):
+            teil = ids[start:start + 50]
+            _, _, roh = _roh(f"{YT_API}/videos?part=statistics,contentDetails,status,snippet&id={','.join(teil)}",
+                             kopf=self._kopf(), timeout=60)
+            for v in json.loads(roh).get("items", []):
+                st = v.get("statistics") or {}
+                rating = (v.get("contentDetails") or {}).get("contentRating") or {}
+                sn = v.get("snippet") or {}
+                aus[v["id"]] = {"views": _zahl(st.get("viewCount")), "likes": _zahl(st.get("likeCount")),
+                                "comments": _zahl(st.get("commentCount")),
+                                "alter_gesperrt": rating.get("ytRating") == "ytAgeRestricted",
+                                "privacy": (v.get("status") or {}).get("privacyStatus"),
+                                "titel": sn.get("title"), "veroeffentlicht": sn.get("publishedAt")}
+        return aus
+
     def analytics(self, ids, start, ende):
         """Zahlen je Video aus der YouTube Analytics API (eigener Kanal):
         views, engagedViews (nicht direkt weggewischt), averageViewPercentage, averageViewDuration, likes, shares, subscribersGained."""
@@ -1162,6 +1195,13 @@ class YouTube:
         d = json.loads(roh)
         namen = [h["name"] for h in d.get("columnHeaders", [])]
         return {z[0]: dict(zip(namen[1:], z[1:])) for z in d.get("rows", [])}
+
+
+def _zahl(x):
+    try:
+        return int(x)
+    except (TypeError, ValueError):
+        return None
 
 
 # ---------------------------------------------------------------- Posten-Regeln aus der Zentrale (25.11.)
