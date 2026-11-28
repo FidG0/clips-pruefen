@@ -1685,3 +1685,194 @@ class SperrTabelle(unittest.TestCase):
                        kollabo={"partner": "rewi"}, eingefroren={"sha256": "x"})
         self.assertIsNone(lib.checks_sperre(k))
         self.assertIsNone(lib.sperrgrund(k))
+
+
+# ---------------------------------------------------------------- P07 Teil C (28.11.2026): Zahlen und Alarme
+class _FalscheYT:
+    def __init__(self, daten, ids=()):
+        self.daten, self.ids = daten, list(ids)
+
+    def eigene_video_ids(self, n=50):
+        return self.ids
+
+    def videos_statistik(self, ids):
+        return {i: self.daten[i] for i in ids if i in self.daten}
+
+
+class _FalscheSB:
+    def __init__(self, alarme=None):
+        self.info = {"alarme": alarme} if alarme else {}
+        self.schreibt = []
+
+    def info_lesen(self, k, standard=None):
+        return self.info.get(k, standard)
+
+    def info_schreiben(self, k, v):
+        self.info[k] = v
+        self.schreibt.append(k)
+
+
+def _yt(views, alter=False, veroeffentlicht="2026-11-27T10:03:00Z", titel="T"):
+    return {"views": views, "likes": 3, "comments": 1, "alter_gesperrt": alter, "privacy": "public",
+            "titel": titel, "veroeffentlicht": veroeffentlicht}
+
+
+class ZahlenEchtUndAlarme(unittest.TestCase):
+    JETZT = dt.datetime(2026, 11, 28, 12, 0, tzinfo=UTC)
+
+    def geplant(self):
+        return [{"youtube_id": "AAA", "status": "gesendet", "slot_utc": "2026-11-27T10:00:00+00:00", "weg": "direkt",
+                 "titel": "Direkt", "karte_id": "k1", "plattform": "youtube"}]
+
+    def test_youtube_zahlen_kommen_aus_der_api(self):
+        m = {}
+        n = zahlen.youtube_api_einmischen(m, {"AAA": _yt(530)}, self.geplant(), self.JETZT)
+        w = m["yt:AAA"]["verlauf"]["2"]
+        self.assertEqual(n, 1)
+        self.assertEqual((w["views"], w["likes"], w["comments"], w["zahlen_von"]), (530, 3, 1, "YouTube-API"))
+
+    def test_api_ueberschreibt_buffernull_und_behaelt_analytics_felder(self):
+        m = {"yt:AAA": {"meta": {}, "verlauf": {"2": {"views": 0, "engagedViews": 7, "avg_prozent": 61.0}}}}
+        zahlen.youtube_api_einmischen(m, {"AAA": _yt(530)}, self.geplant(), self.JETZT)
+        w = m["yt:AAA"]["verlauf"]["2"]
+        self.assertEqual((w["views"], w["engagedViews"], w["avg_prozent"]), (530, 7, 61.0))
+
+    def test_api_zahl_null_bleibt_null_aber_fehlende_zahl_bleibt_fehlend(self):
+        m = {}
+        d = _yt(0)
+        d["likes"] = None
+        zahlen.youtube_api_einmischen(m, {"AAA": d}, self.geplant(), self.JETZT)
+        w = m["yt:AAA"]["verlauf"]["2"]
+        self.assertEqual(w["views"], 0)   # YouTube meldet wirklich 0
+        self.assertNotIn("likes", w)
+
+    def test_buffer_upload_wird_ueber_die_zeit_gefunden(self):
+        m = {"b1": {"meta": {"plattform": "youtube", "gesendet": "2026-11-27T10:00:00Z", "titel": "Via Buffer"},
+                    "verlauf": {"2": {"views": 0}}}}
+        zahlen.youtube_api_einmischen(m, {"BBB": _yt(1180, veroeffentlicht="2026-11-27T10:04:00Z")}, [], self.JETZT)
+        self.assertEqual(m["b1"]["meta"]["youtube_id"], "BBB")
+        self.assertEqual((m["b1"]["verlauf"]["2"]["views"], m["b1"]["verlauf"]["2"]["zahlen_von"]), (1180, "YouTube-API"))
+
+    def test_buffer_upload_zu_weit_weg_wird_nicht_geraten(self):
+        m = {"b1": {"meta": {"plattform": "youtube", "gesendet": "2026-11-27T10:00:00Z"}, "verlauf": {}}}
+        zahlen.youtube_api_einmischen(m, {"BBB": _yt(9, veroeffentlicht="2026-11-27T13:00:00Z")}, [], self.JETZT)
+        self.assertNotIn("youtube_id", m["b1"]["meta"])
+        self.assertEqual(m["b1"]["verlauf"], {})
+
+    def test_ein_video_nur_einem_post(self):
+        m = {"b1": {"meta": {"plattform": "youtube", "gesendet": "2026-11-27T10:00:00Z"}, "verlauf": {}},
+             "b2": {"meta": {"plattform": "youtube", "gesendet": "2026-11-27T10:01:00Z"}, "verlauf": {}}}
+        zahlen.youtube_api_einmischen(m, {"BBB": _yt(9, veroeffentlicht="2026-11-27T10:00:30Z")}, [], self.JETZT)
+        self.assertEqual(sum(1 for e in m.values() if e["meta"].get("youtube_id")), 1)
+
+    def test_spiegel_eines_direkten_uploads_wird_nicht_nochmal_zugeordnet(self):
+        m = {"b1": {"meta": {"plattform": "youtube", "gesendet": "2026-11-27T10:00:00Z", "doppel_von": "yt:AAA"}, "verlauf": {}}}
+        zahlen.youtube_api_einmischen(m, {"AAA": _yt(5)}, self.geplant(), self.JETZT)
+        self.assertNotIn("youtube_id", m["b1"]["meta"])
+
+    def test_altersgrenze_loest_alarm_aus(self):
+        a = zahlen.alter_alarme({"AAA": _yt(8, alter=True, titel="Monte holt"), "CCC": _yt(9)}, {}, self.geplant())
+        self.assertEqual([(x["art"], x["karte"], x["id"]) for x in a], [("YouTube Altersgrenze", "k1", "youtube:alter:AAA")])
+        self.assertIn("Monte holt", a[0]["text"])
+
+    def test_alarmliste_ohne_doppel_und_erledigt_bei_aufhebung(self):
+        sb = _FalscheSB()
+        a = zahlen.alter_alarme({"AAA": _yt(8, alter=True)}, {}, [])
+        zahlen.alarme_schreiben(sb, a, "youtube", self.JETZT)
+        zahlen.alarme_schreiben(sb, a, "youtube", self.JETZT + dt.timedelta(hours=3))
+        self.assertEqual(len(sb.info["alarme"]["liste"]), 1)
+        self.assertEqual(sb.schreibt.count("alarme"), 1)   # zweite Lesung ohne Änderung schreibt nicht
+        zahlen.alarme_schreiben(sb, [], "youtube", self.JETZT + dt.timedelta(hours=6))
+        self.assertTrue(sb.info["alarme"]["liste"][0]["erledigt"])
+
+    def test_alarmliste_laesst_tiktok_alarme_stehen(self):
+        tik = {"id": "tiktok:privat:1", "quelle": "tiktok", "art": "TikTok privat", "text": "x",
+               "zeit": "2026-11-28T09:00:00+00:00", "erledigt": False}
+        sb = _FalscheSB({"liste": [tik]})
+        neu = zahlen.alarme_schreiben(sb, [], "youtube", self.JETZT)
+        self.assertEqual([e["erledigt"] for e in neu], [False])
+
+    def test_yt_lauf_ohne_api_antwort_aendert_keine_alarme(self):
+        class Kaputt:
+            def eigene_video_ids(self, n=50):
+                raise OSError("kein Netz")
+
+            def videos_statistik(self, ids):
+                return {}
+        sb = _FalscheSB({"liste": [{"id": "youtube:alter:AAA", "quelle": "youtube", "art": "x", "text": "x", "erledigt": False,
+                                    "zeit": "2026-11-28T09:00:00+00:00"}]})
+        self.assertIsNone(zahlen.yt_lauf(sb, Kaputt(), {"geplant": []}, {}, self.JETZT))
+        self.assertEqual(sb.schreibt, [])
+        self.assertFalse(sb.info["alarme"]["liste"][0]["erledigt"])
+
+    def test_yt_lauf_komplett(self):
+        sb, m = _FalscheSB(), {}
+        yt = _FalscheYT({"AAA": _yt(530, alter=True)}, ["AAA"])
+        zahlen.yt_lauf(sb, yt, {"geplant": self.geplant()}, m, self.JETZT)
+        self.assertEqual(m["yt:AAA"]["verlauf"]["2"]["views"], 530)
+        self.assertEqual(sb.info["alarme"]["liste"][0]["art"], "YouTube Altersgrenze")
+
+    def test_reels_null_von_buffer_wird_unbekannt(self):
+        m = {"r1": {"meta": {"plattform": "instagram"}, "verlauf": {"1": {"views": 0}}},
+             "r2": {"meta": {"plattform": "instagram"}, "verlauf": {"2": {"views": 132}}},
+             "t1": {"meta": {"plattform": "tiktok"}, "verlauf": {"1": {"views": 0}}}}
+        self.assertEqual(zahlen.reels_ehrlich(m), 1)
+        self.assertEqual((m["r1"]["verlauf"]["1"]["views"], m["r1"]["verlauf"]["1"]["zahlen_von"]), (None, "unbekannt"))
+        self.assertEqual((m["r2"]["verlauf"]["2"]["views"], m["r2"]["verlauf"]["2"]["zahlen_von"]), (132, "Buffer"))
+        self.assertEqual(m["t1"]["verlauf"]["1"], {"views": 0})   # TikTok nicht angefasst
+
+    def test_kennzahlen_mit_unbekannten_reels_werfen_nicht(self):
+        m = {"r1": {"meta": {"plattform": "instagram"}, "verlauf": {"1": {"views": 0}}}}
+        zahlen.reels_ehrlich(m)
+        self.assertEqual(zahlen.kennzahlen(m["r1"])["views_d3"], 0)
+
+
+class YouTubeApiLesen(unittest.TestCase):
+    def setUp(self):
+        self._alt = lib._roh
+        self.urls = []
+
+    def tearDown(self):
+        lib._roh = self._alt
+
+    def yt(self):
+        y = lib.YouTube({"client_id": "x", "client_secret": "x", "refresh_token": "x"})
+        y._token = "t"
+        return y
+
+    def test_statistik_felder_und_altersgrenze(self):
+        antwort = {"items": [
+            {"id": "AAA", "statistics": {"viewCount": "8", "likeCount": "1", "commentCount": "0"},
+             "contentDetails": {"contentRating": {"ytRating": "ytAgeRestricted"}}, "status": {"privacyStatus": "public"},
+             "snippet": {"title": "Monte", "publishedAt": "2026-11-27T10:03:00Z"}},
+            {"id": "BBB", "statistics": {"viewCount": "1500"}, "contentDetails": {"contentRating": {}}, "status": {}, "snippet": {}}]}
+
+        def roh(url, *a, **k):
+            self.urls.append(url)
+            return 200, {}, json.dumps(antwort).encode()
+        lib._roh = roh
+        d = self.yt().videos_statistik(["AAA", "BBB"])
+        self.assertTrue(d["AAA"]["alter_gesperrt"])
+        self.assertEqual((d["AAA"]["views"], d["AAA"]["likes"], d["AAA"]["comments"]), (8, 1, 0))
+        self.assertFalse(d["BBB"]["alter_gesperrt"])
+        self.assertIsNone(d["BBB"]["likes"])   # nicht geliefert heißt None, nicht 0
+        self.assertIn("part=statistics,contentDetails,status", self.urls[0])
+
+    def test_50_ids_je_aufruf(self):
+        def roh(url, *a, **k):
+            self.urls.append(url)
+            return 200, {}, json.dumps({"items": []}).encode()
+        lib._roh = roh
+        self.yt().videos_statistik([f"v{i}" for i in range(120)])
+        self.assertEqual(len(self.urls), 3)   # 50 + 50 + 20
+        self.assertEqual(self.urls[0].split("id=")[1].count(","), 49)
+
+    def test_eigene_video_ids_ueber_upload_liste(self):
+        def roh(url, *a, **k):
+            self.urls.append(url)
+            if "/channels?" in url:
+                return 200, {}, json.dumps({"items": [{"contentDetails": {"relatedPlaylists": {"uploads": "UUx"}}}]}).encode()
+            return 200, {}, json.dumps({"items": [{"contentDetails": {"videoId": "AAA"}}, {"contentDetails": {"videoId": "BBB"}}]}).encode()
+        lib._roh = roh
+        self.assertEqual(self.yt().eigene_video_ids(), ["AAA", "BBB"])
+        self.assertIn("playlistId=UUx", self.urls[1])
