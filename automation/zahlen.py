@@ -136,6 +136,157 @@ def youtube_aktualisieren(metriken, yt, geplant, jetzt):
     return len(frisch)
 
 
+# ---------------------------------------------------------------- P07 Teil C (28.11.2026): echte Zahlen und Alarme
+YT_QUELLE = "YouTube-API"
+BUFFER_ZEIT_FENSTER_S = 30 * 60   # Buffer sendet zum Slot, YouTube veröffentlicht Minuten später
+
+
+def _verlauf_setzen(eintrag, tag, werte, jetzt, zahlen_von, quelle):
+    alt = eintrag["verlauf"].get(str(tag)) or {}
+    neu = {**alt, **{k: v for k, v in werte.items() if v is not None}, "abgerufen": jetzt.isoformat(),
+           "quelle": quelle, "zahlen_von": zahlen_von}
+    eintrag["verlauf"][str(tag)] = neu
+
+
+def youtube_api_einmischen(metriken, daten, geplant, jetzt, cfg=CONFIG, vollstaendig=False):
+    """Echte Aufrufe, Likes, Kommentare aus videos.list (viewCount, likeCount, commentCount) für jeden eigenen YouTube-Post:
+    direkte Uploads über ihre Video-ID, Buffer-Uploads über die Veröffentlichungszeit (höchstens 30 Min Abstand, jedes Video
+    nur einem Post). Überschreibt Bufferwerte für Views, Likes, Kommentare. Rückgabe: Zahl der aktualisierten Posts.
+    vollstaendig=True (Upload-Liste kürzer als 50, also komplett): ein Buffer-Post, der über 6 Stunden her ist und zu keinem
+    Kanal-Video passt (gelöscht oder nie erschienen, z. B. Zarbex Rollator 25.11.), bekommt meta.nicht_auf_kanal und keine
+    Tageswerte mehr, damit seine Buffer-Zahlen nicht in die Auswertung gehen."""
+    n, vergeben = 0, set()
+    for g in geplant:
+        vid = g.get("youtube_id")
+        if not vid or g.get("status") != "gesendet" or vid not in daten:
+            continue
+        e = metriken.setdefault("yt:" + vid, {"meta": {}, "verlauf": {}})
+        e["meta"] = {**{k: g.get(k) for k in ("titel", "art", "kanal", "dauer", "titel_typ", "slot", "karte_id")},
+                     **e.get("meta", {}), "plattform": "youtube", "gesendet": g["slot_utc"], "weg": "direkt", "youtube_id": vid}
+        vergeben.add(vid)
+        tag = tag_seit(g["slot_utc"], jetzt)
+        if tag <= cfg["tracking_tage"]:
+            d = daten[vid]
+            _verlauf_setzen(e, tag, {"views": d["views"], "likes": d["likes"], "comments": d["comments"]}, jetzt, YT_QUELLE, "youtube_api")
+            n += 1
+    frei = {v: d for v, d in daten.items() if v not in vergeben and d.get("veroeffentlicht")}
+    for k, e in sorted(metriken.items()):
+        m = e.get("meta") or {}
+        if k.startswith(("yt:", "tt:")) or m.get("plattform") != "youtube" or m.get("doppel_von") or m.get("nicht_auf_profil"):
+            continue
+        m.pop("nicht_auf_kanal", None)   # jede Lesung neu urteilen
+        t = _zeit(m.get("gesendet"))
+        if not t:
+            continue
+        treffer = sorted((abs((t - _zeit(d["veroeffentlicht"])).total_seconds()), v) for v, d in frei.items() if _zeit(d["veroeffentlicht"]))
+        if not treffer or treffer[0][0] > BUFFER_ZEIT_FENSTER_S:
+            if vollstaendig and not m.get("manuell") and jetzt - t > dt.timedelta(hours=6):
+                m["nicht_auf_kanal"] = True
+                e["verlauf"] = {}
+            continue
+        vid = treffer[0][1]
+        frei.pop(vid)
+        m["youtube_id"] = vid
+        tag = tag_seit(m["gesendet"], jetzt)
+        if tag <= cfg["tracking_tage"]:
+            d = daten[vid]
+            _verlauf_setzen(e, tag, {"views": d["views"], "likes": d["likes"], "comments": d["comments"]}, jetzt, YT_QUELLE, "youtube_api")
+            n += 1
+    return n
+
+
+def reels_ehrlich(metriken):
+    """Reels (Instagram) haben keine verlässliche Quelle: Buffer meldet oft 0, wo es „unbekannt“ heißen muss. Eine 0 von
+    Buffer wird zu `views: None`, `zahlen_von: "unbekannt"`. Werte über 0 bleiben mit `zahlen_von: "Buffer"` (unbestätigt).
+    Rückgabe: Zahl der Tageswerte, die auf „unbekannt“ gestellt wurden."""
+    n = 0
+    for e in metriken.values():
+        if (e.get("meta") or {}).get("plattform") != "instagram":
+            continue
+        for w in (e.get("verlauf") or {}).values():
+            if w.get("zahlen_von") == "Reels-Profil":
+                continue
+            if not w.get("views"):   # 0 oder fehlt
+                w["views"] = None
+                w.pop("impressions", None)
+                w["zahlen_von"] = "unbekannt"
+                n += 1
+            else:
+                w["zahlen_von"] = "Buffer"
+    return n
+
+
+def alter_alarme(daten, metriken, geplant):
+    """Alarm „YouTube Altersgrenze“ für jedes Video, das YouTube mit ytAgeRestricted meldet. Die Karte kommt aus dem Post,
+    wenn er sich zuordnen lässt."""
+    karte = {g["youtube_id"]: g.get("karte_id") for g in geplant if g.get("youtube_id")}
+    for e in metriken.values():
+        m = e.get("meta") or {}
+        if m.get("youtube_id") and m.get("karte_id"):
+            karte.setdefault(m["youtube_id"], m["karte_id"])
+    aus = []
+    for vid, d in sorted(daten.items()):
+        if d.get("alter_gesperrt"):
+            aus.append({"id": f"youtube:alter:{vid}", "quelle": "youtube", "art": "YouTube Altersgrenze",
+                        "text": f"YouTube hat die Altersgrenze (ab 18) gesetzt: {d.get('titel') or vid}",
+                        "karte": karte.get(vid), "link": f"https://youtube.com/shorts/{vid}"})
+    return aus
+
+
+def alarme_zusammenfuehren(alt, aktuell, quelle, jetzt):
+    """Gleiche Regeln wie tools/alarme.py am PC (zwei Kopien, weil der Posten-Job ohne den PC-Ordner läuft): Alarme anderer
+    Quellen bleiben, eigene behalten ihre erste Zeit, nicht mehr gemeldete werden erledigt, von Hand Erledigtes bleibt."""
+    liste = [dict(a) for a in (alt or []) if isinstance(a, dict) and a.get("id")]
+    nach_id = {a["id"]: a for a in liste}
+    gemeldet = set()
+    for a in aktuell:
+        gemeldet.add(a["id"])
+        e = nach_id.get(a["id"])
+        if e is None:
+            e = {"zeit": jetzt.isoformat(), "erledigt": False, "erledigt_zeit": None, "von_hand": False}
+            liste.append(e)
+            nach_id[a["id"]] = e
+        elif e.get("erledigt") and not e.get("von_hand"):
+            e.update(zeit=jetzt.isoformat(), erledigt=False, erledigt_zeit=None)
+        e.update({k: a.get(k) for k in ("id", "quelle", "art", "text", "karte", "link")})
+        e["gesehen"] = jetzt.isoformat()
+    for e in liste:
+        if e.get("quelle") == quelle and e["id"] not in gemeldet and not e.get("erledigt"):
+            e.update(erledigt=True, erledigt_zeit=jetzt.isoformat())
+    grenze = jetzt - dt.timedelta(days=14)
+    liste = [e for e in liste if not (e.get("erledigt") and (_zeit(e.get("erledigt_zeit")) or jetzt) < grenze)]
+    liste.sort(key=lambda e: (bool(e.get("erledigt")), -(_zeit(e.get("zeit")) or jetzt).timestamp()))
+    return liste[:300]
+
+
+def alarme_schreiben(sb, aktuell, quelle, jetzt):
+    """info.alarme neu lesen, zusammenführen, nur bei Änderung schreiben (ohne das Feld „gesehen“ zu vergleichen)."""
+    alt = (sb.info_lesen("alarme", {}) or {}).get("liste") or []
+    neu = alarme_zusammenfuehren(alt, aktuell, quelle, jetzt)
+
+    def kern(l):
+        return [{k: v for k, v in e.items() if k != "gesehen"} for e in l]
+    if kern(neu) != kern(alt):
+        sb.info_schreiben("alarme", {"stand": jetzt.isoformat(), "liste": neu})
+    return neu
+
+
+def yt_lauf(sb, yt, posting, metriken, jetzt):
+    """Ein Durchlauf für main(): API lesen, Zahlen einmischen, Reels ehrlich, Alarme. Ohne API-Antwort bleibt alles stehen."""
+    try:
+        ids = [g["youtube_id"] for g in posting.get("geplant", []) if g.get("youtube_id") and g.get("status") == "gesendet"]
+        kanal_ids = yt.eigene_video_ids(50)
+        daten = yt.videos_statistik(list(dict.fromkeys(kanal_ids + ids)))
+    except Exception as e:  # Zahlen sind Hilfe, kein Muss; ohne Antwort weder Alarm setzen noch erledigen
+        print(f"YouTube-API übersprungen: {str(e)[:200]}")
+        return None
+    n = youtube_api_einmischen(metriken, daten, posting.get("geplant", []), jetzt, vollstaendig=len(kanal_ids) < 50)
+    print(f"YouTube-API: {len(daten)} Videos gelesen, {n} Posts mit echten Zahlen.")
+    a = alarme_schreiben(sb, alter_alarme(daten, metriken, posting.get("geplant", [])), "youtube", jetzt)
+    print(f"Alarme: {sum(1 for x in a if not x.get('erledigt'))} offen.")
+    return daten
+
+
 def kennzahlen(eintrag):
     """Views an Tag 3 (fairer Vergleich), sonst letzter Stand. Dazu Haltezeit und Engagement."""
     v = eintrag.get("verlauf", {})
@@ -144,6 +295,8 @@ def kennzahlen(eintrag):
     tage = sorted(int(t) for t in v)
     basis = v[str(max([t for t in tage if t <= 3] or [tage[0]]))]
     letzt = v[str(tage[-1])]
+    if basis.get("zahlen_von") == "unbekannt":   # P07 Teil C: keine Zahl heißt keine Zeile, nie eine 0 im Median
+        return None
     views = basis.get("views") or basis.get("impressions") or 0
     csv = eintrag.get("csv", {})
     haltezeit = csv.get("avg_watch_s")
@@ -320,6 +473,11 @@ def main():
             print(f"YouTube Analytics: {n} direkte Shorts abgefragt.")
         except Exception as e:  # Zahlen sind Hilfe, kein Muss
             print(f"YouTube Analytics übersprungen: {str(e)[:200]}")
+    try:
+        yt_lauf(sb, YouTube.aus_supabase(sb), posting, metriken, jetzt)   # P07 Teil C
+    except Exception as e:
+        print(f"YouTube-API übersprungen: {str(e)[:200]}")
+    print(f"Reels: {reels_ehrlich(metriken)} Tageswerte ohne belastbare Zahl auf unbekannt gestellt.")
     d = youtube_doppel_markieren(metriken)
     print(f"YouTube: {d} Buffer-Einträge sind Spiegel direkter Uploads und zählen nicht doppelt.")
     n = profil_einmischen(metriken, sb.info_lesen("tiktok_profil", {}))   # 27.11.: nach Buffer, damit Buffer-Nullen nie gewinnen
