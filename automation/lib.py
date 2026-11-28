@@ -212,18 +212,107 @@ def tagesgrenze(plattform, cfg=CONFIG):
     return cfg.get("plattformen", {}).get(plattform or "", {}).get("max_posts_pro_tag", cfg["max_posts_pro_tag"])
 
 
-def naechster_slot(belegt_utc, jetzt_utc=None, cfg=CONFIG, plattform=None, ab_utc=None):
+def naechster_slot(belegt_utc, jetzt_utc=None, cfg=CONFIG, plattform=None, ab_utc=None, streamer=None, geplant=None):
     """Nächster freier Slot (Slots aus config.json ohne Bonus-Slots, Berlin), der mind. X Min in der Zukunft liegt.
 
     belegt_utc: Menge von ISO-Strings (UTC) bereits geplanter Posts.
+    streamer + geplant (28.11., P07): nie derselbe Streamer zweimal hintereinander auf einer Plattform. Der Slot wird
+    übersprungen, wenn der Post direkt davor oder danach denselben Streamer hat. Findet sich so in 14 Tagen kein Slot
+    (z. B. nur Clips eines Streamers), gilt wieder der nächste freie Slot.
     """
+    if streamer and geplant is not None:
+        try:
+            return _slot_suchen(belegt_utc, jetzt_utc, cfg, plattform, ab_utc, tage=14,
+                                passt=lambda s: not nachbar_gleicher_streamer(s, streamer, geplant, plattform, cfg))
+        except RuntimeError:
+            pass
+    return _slot_suchen(belegt_utc, jetzt_utc, cfg, plattform, ab_utc)
+
+
+AKTIV_IM_KALENDER = ("geplant", "gesendet", "probelauf")
+
+
+def nachbar_gleicher_streamer(slot_utc, streamer, geplant, plattform=None, cfg=CONFIG):
+    """True, wenn im Slot direkt davor oder direkt danach (Slot-Raster, auch über Mitternacht) auf derselben Plattform
+    ein Post desselben Streamers liegt. Ein leerer Nachbar-Slot zählt nicht."""
+    streamer = {str(s).lower() for s in streamer or []}
+    if not streamer:
+        return False
+    tz = ZoneInfo(cfg["zeitzone"])
+    lokal = slot_utc.astimezone(tz)
+    raster = []
+    for d in (-1, 0, 1):
+        tag = (lokal + dt.timedelta(days=d)).date()
+        for s in cfg["slots"]:
+            if s in cfg.get("bonus_slots", []):
+                continue
+            h, m = map(int, s.split(":"))
+            raster.append(dt.datetime(tag.year, tag.month, tag.day, h, m, tzinfo=tz))
+    raster.sort()
+    if lokal not in raster:
+        return False
+    i = raster.index(lokal)
+    nachbarn = {raster[j].astimezone(dt.timezone.utc) for j in (i - 1, i + 1) if 0 <= j < len(raster)}
+    for g in geplant or []:
+        if g.get("plattform", "tiktok") != (plattform or "tiktok") or g.get("status") not in AKTIV_IM_KALENDER:
+            continue
+        if _utc(g.get("slot_utc")) in nachbarn and streamer & streamer_von(g, cfg):
+            return True
+    return False
+
+
+def ist_frisch(karte, jetzt_utc=None, cfg=CONFIG):
+    """28.11. (P07, Frische zuerst): Moment jünger als frische_stunden (Standard 24). moment_zeit = Unix-Zeit des Moments,
+    vom PC in karten.checks.moment_zeit (oder Feld moment_zeit). Ohne Wert: nicht frisch."""
+    if not cfg.get("frische_zuerst", True):
+        return False
+    m = (karte or {}).get("moment_zeit")
+    if m is None:
+        m = ((karte or {}).get("checks") or {}).get("moment_zeit")
+    try:
+        m = float(m)
+    except (TypeError, ValueError):
+        return False
+    jetzt = jetzt_utc or dt.datetime.now(dt.timezone.utc)
+    return 0 <= jetzt.timestamp() - m < float(cfg.get("frische_stunden", 24)) * 3600
+
+
+def frisch_vorziehen(geplant, plattform, jetzt_utc=None, cfg=CONFIG, ab_utc=None):
+    """Frische Freigabe bekommt den frühesten Slot, den gerade ein älterer Vorrat-Eintrag hält (noch nicht bei Buffer,
+    kein Wunsch-Slot, nicht selbst frisch). Diese Vorrat-Einträge rücken je einen freien Slot nach hinten, mit Hinweis.
+    Posts bei Buffer, Wunsch-Slots und fremde Posts werden nie verschoben. Rückgabe (slot_utc oder None, Protokoll)."""
+    jetzt = jetzt_utc or dt.datetime.now(dt.timezone.utc)
+    tz = ZoneInfo(cfg["zeitzone"])
+    frueh = max(jetzt + dt.timedelta(minutes=cfg["mindest_vorlauf_minuten"]), ab_utc or jetzt)
+    alt = sorted([g for g in geplant if g.get("vorrat") and g.get("status") == "geplant" and not g.get("wunsch")
+                  and not g.get("frisch") and g.get("plattform", "tiktok") == plattform
+                  and _utc(g.get("slot_utc")) and _utc(g["slot_utc"]) >= frueh], key=lambda g: g["slot_utc"])
+    if not alt:
+        return None, []
+    slot = _utc(alt[0]["slot_utc"])
+    protokoll = []
+    rest = [g for g in geplant if all(g is not a for a in alt)]
+    belegt = {x["slot_utc"] for x in rest if x.get("plattform", "tiktok") == plattform and x.get("status") in AKTIV_IM_KALENDER
+              and x.get("slot_utc")} | {slot.isoformat()}
+    for g in alt:   # in Slot-Reihenfolge je den nächsten freien Slot ab dem bisherigen
+        vorher = g.get("slot_lokal")
+        neu = naechster_slot(belegt, jetzt, cfg, plattform=plattform, ab_utc=_utc(g["slot_utc"]))
+        belegt.add(neu.isoformat())
+        lokal = neu.astimezone(tz)
+        g.update(slot_utc=neu.isoformat(), slot=lokal.strftime("%H:%M"), slot_lokal=lokal.strftime("%a %d.%m. %H:%M"),
+                 hinweis=f"rückt nach ({vorher} -> {lokal.strftime('%a %d.%m. %H:%M')}), weil ein frischer Clip Vorrang hat.")
+        protokoll.append(f"rückt nach {plattform} {vorher} -> {g['slot_lokal']}  {g.get('titel')}")
+    return slot, protokoll
+
+
+def _slot_suchen(belegt_utc, jetzt_utc=None, cfg=CONFIG, plattform=None, ab_utc=None, tage=60, passt=None):
     tz = ZoneInfo(cfg["zeitzone"])
     jetzt = (jetzt_utc or dt.datetime.now(dt.timezone.utc)).astimezone(tz)
     frueh = jetzt + dt.timedelta(minutes=cfg["mindest_vorlauf_minuten"])
     if ab_utc is not None and ab_utc.astimezone(tz) > frueh:   # 25.11.: versetzt posten (Reels/Shorts nach TikTok)
         frueh = ab_utc.astimezone(tz)
     belegt = {dt.datetime.fromisoformat(b.replace("Z", "+00:00")).astimezone(tz) for b in belegt_utc}
-    for tag in range(0, 60):
+    for tag in range(0, tage):
         datum = (frueh + dt.timedelta(days=tag)).date()
         pro_tag = sum(1 for b in belegt if b.date() == datum)
         for s in cfg["slots"]:
@@ -233,9 +322,9 @@ def naechster_slot(belegt_utc, jetzt_utc=None, cfg=CONFIG, plattform=None, ab_ut
                 break
             h, m = map(int, s.split(":"))
             kandidat = dt.datetime(datum.year, datum.month, datum.day, h, m, tzinfo=tz)
-            if kandidat >= frueh and kandidat not in belegt:
+            if kandidat >= frueh and kandidat not in belegt and (passt is None or passt(kandidat.astimezone(dt.timezone.utc))):
                 return kandidat.astimezone(dt.timezone.utc)
-    raise RuntimeError("Kein freier Slot in den nächsten 60 Tagen.")
+    raise RuntimeError(f"Kein freier Slot in den nächsten {tage} Tagen.")
 
 
 # Wunsch-Slots (25.11., Kalender in der Zentrale): steht im Kommentar der Freigabe hinter dem Marker, z. B.
@@ -279,6 +368,8 @@ def ist_bonus(slot_utc, cfg=CONFIG):
 def sofort_slot(geplant, plattform, jetzt_utc=None, cfg=CONFIG):
     """Bonus-Clip jetzt: (slot_utc, None). 25.11. abends (Marvin): Bonus geht IMMER sofort raus. Abstand und „ein Bonus
     pro Tag“ sind keine Sperre mehr, nur noch Warnungen (sofort_warnungen). Rückgabe bleibt (t, grund) für alte Aufrufer."""
+    if not cfg.get("bonus_sofort_an", False):   # 28.11. (Marvin): 4 Clips am Tag, kein Bonus. „Bonus jetzt“ ist abgeschaltet.
+        return None, "„Bonus jetzt“ ist abgeschaltet (4 Clips am Tag, Marvin 28.11.), nächster freier Slot genommen."
     jetzt = jetzt_utc or dt.datetime.now(dt.timezone.utc)
     return (jetzt + dt.timedelta(minutes=cfg.get("sofort_vorlauf_minuten", 5))).replace(second=0, microsecond=0), None
 
@@ -287,7 +378,9 @@ def sofort_warnungen(geplant, plattform, jetzt_utc=None, cfg=CONFIG):
     """Hinweise für den Bestätigungsdialog, nie eine Sperre. Grund: viele Posts kurz hintereinander teilen sich die
     Reichweite und können bei TikTok und Instagram wie Spam wirken (Plattform drosselt). Marvin entscheidet."""
     tz = ZoneInfo(cfg["zeitzone"])
-    t, _ = sofort_slot(geplant, plattform, jetzt_utc, cfg)
+    t, grund = sofort_slot(geplant, plattform, jetzt_utc, cfg)
+    if t is None:
+        return [grund]
     tag = t.astimezone(tz).date()
     heute = []
     for g in geplant:

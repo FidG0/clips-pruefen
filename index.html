@@ -429,7 +429,7 @@ async function pruefenQueue(ziel) {
 }
 // 25.11.: Slot selbst wählen (wie der Kalender in der Zentrale). Gleiche Regeln wie automation/lib.py slot_pruefen:
 // 4 feste Slots plus Bonus 22:00 (Berliner Zeit), 30 Min Vorlauf, frei auf allen drei Plattformen, max. 5 pro Tag. posten.py prüft nochmal.
-const SLOTS = ["13:00", "16:00", "19:00", "20:30", "22:00"], BONUS = ["22:00"], PLATTF = ["tiktok", "youtube", "instagram"], VORLAUF_MIN = 15, MAX_TAG = 4, BUFFER_MAX = 10;   // 28.11. Marvin: nur noch 4 Clips am Tag (13, 16, 19, 20:30), 22:00 nur als ausdrücklicher Bonus
+const SLOTS = ["13:00", "16:00", "19:00", "20:30"], BONUS = [], PLATTF = ["tiktok", "youtube", "instagram"], VORLAUF_MIN = 15, MAX_TAG = 4, BUFFER_MAX = 10;   // 28.11. Marvin: nur noch 4 Clips am Tag (13, 16, 19, 20:30), 22:00 nur als ausdrücklicher Bonus
 let slotCache = { t: 0, geplant: [] };
 function berlinUtc(datum, hhmm) {   // "2026-11-26", "16:00" (Berliner Wanduhr) -> Date in UTC, unabhängig von der Handy-Zeitzone
   const [y, m, d] = datum.split("-").map(Number), [h, mi] = hhmm.split(":").map(Number);
@@ -462,7 +462,7 @@ async function slotsFuellen() {
   }
   const voll = PLATTF.filter(p => slotCache.geplant.filter(g => (g.plattform || "tiktok") === p && g.status === "geplant" && !g.vorrat && new Date(g.slot_utc) > new Date()).length >= BUFFER_MAX);
   // 25.11. abends (Marvin): Bonus jetzt geht immer, Abstand und „1 Bonus pro Tag“ sind nur Hinweise (lib.sofort_warnungen).
-  opt.unshift(`<option value="sofort">⚡ Bonus jetzt sofort posten${bonusWarnungen().length ? " (mit Hinweis)" : ""}</option>`);
+  if (false) opt.unshift(`<option value="sofort">⚡ Bonus jetzt sofort posten${bonusWarnungen().length ? " (mit Hinweis)" : ""}</option>`);
   if (voll.length) opt.unshift(`<option disabled>Buffer Free voll (${BUFFER_MAX} geplant): neuer Post wartet im Vorrat und rückt automatisch nach</option>`);
   document.querySelectorAll("#slotWahl, select.fslot").forEach(sel => { if (!sel.dataset.gefuellt) { sel.dataset.gefuellt = "1"; sel.insertAdjacentHTML("beforeend", opt.join("")); } });
 }

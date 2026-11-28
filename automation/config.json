@@ -4,12 +4,9 @@
     "13:00",
     "16:00",
     "19:00",
-    "20:30",
-    "22:00"
+    "20:30"
   ],
-  "bonus_slots": [
-    "22:00"
-  ],
+  "bonus_slots": [],
   "buffer_max_geplant": 10,
   "mindest_vorlauf_minuten": 15,
   "max_posts_pro_tag": 4,
@@ -310,5 +307,8 @@
       ],
       "youtube": "@ishowspeed"
     }
-  ]
+  ],
+  "bonus_sofort_an": false,
+  "frische_zuerst": true,
+  "frische_stunden": 24
 }
