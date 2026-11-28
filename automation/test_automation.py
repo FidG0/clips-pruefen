@@ -426,6 +426,19 @@ class Sperren(unittest.TestCase):
     def test_alte_charge(self):
         self.assertIn("Alte Charge", lib.sperrgrund({**self.ok, "datei": None}))
 
+    def test_sperrgrund_herkunft_nicht_erlaubt(self):
+        c = {"ton_sync": {"status": "gruen"}, "herkunft": {"klasse": "twitch_clip", "erlaubt": False, "beleg": "Zuschauerclip"}}
+        self.assertIn("Herkunft twitch_clip", lib.sperrgrund({**self.ok, "checks": c}))
+
+    def test_sperrgrund_herkunft_pflicht_ohne_feld(self):
+        cfg = {**lib.CONFIG, "sperren": {**lib.CONFIG.get("sperren", {}), "herkunft_pflicht": True}}
+        self.assertEqual(lib.sperrgrund(self.ok, cfg), "Herkunft ungeprüft, wird nicht gepostet.")
+        self.assertIsNone(lib.sperrgrund(self.ok))   # Standard: Pflicht aus
+
+    def test_sperrgrund_herkunft_erlaubt_ok(self):
+        c = {"ton_sync": {"status": "gruen"}, "herkunft": {"klasse": "vod", "erlaubt": True, "beleg": "VOD v1"}}
+        self.assertIsNone(lib.sperrgrund({**self.ok, "checks": c}))
+
     def test_gluecksspiel(self):
         for t in ("Papaplatte im Casino", "Slots um 3 Uhr", "Poker-Abend", "Monte Sportwetten"):
             self.assertIn("Glücksspiel", lib.sperrgrund({**self.ok, "titel": t}))

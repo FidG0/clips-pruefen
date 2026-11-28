@@ -926,6 +926,12 @@ def sperrgrund(karte, cfg=CONFIG, strikes=None):
         return st
     s = cfg.get("sperren", {})
     c = karte.get("checks") or {}
+    # 28.11. (P03, Marvin: „keine geklauten clips mehr“): nur selbst geladenes VOD oder eigener Live-Mitschnitt
+    h = c.get("herkunft") or {}
+    if h.get("erlaubt") is False:
+        return f"Herkunft {h.get('klasse') or 'unbekannt'}: kein eigener Schnitt aus dem VOD, wird nicht gepostet."
+    if s.get("herkunft_pflicht") and "erlaubt" not in h:
+        return "Herkunft ungeprüft, wird nicht gepostet."
     if karte.get("status") == "abgelehnt":   # 26.11.: abgelehnte Clips nie posten
         return "Abgelehnt, wird nicht gepostet."
     text = " ".join(str(karte.get(k) or "") for k in ("titel", "caption", "art", "format", "kanal", "quelle", "spiel"))
