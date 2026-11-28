@@ -1821,10 +1821,29 @@ class ZahlenEchtUndAlarme(unittest.TestCase):
         self.assertEqual((m["r2"]["verlauf"]["2"]["views"], m["r2"]["verlauf"]["2"]["zahlen_von"]), (132, "Buffer"))
         self.assertEqual(m["t1"]["verlauf"]["1"], {"views": 0})   # TikTok nicht angefasst
 
-    def test_kennzahlen_mit_unbekannten_reels_werfen_nicht(self):
+    def test_unbekannte_reels_zaehlen_nie_als_null_im_median(self):
         m = {"r1": {"meta": {"plattform": "instagram"}, "verlauf": {"1": {"views": 0}}}}
         zahlen.reels_ehrlich(m)
-        self.assertEqual(zahlen.kennzahlen(m["r1"])["views_d3"], 0)
+        self.assertIsNone(zahlen.kennzahlen(m["r1"]))
+        zeilen, _ = zahlen.gruppieren(m)
+        self.assertEqual(zeilen, [])
+
+    def test_buffer_post_ohne_kanal_video_wird_markiert_nur_bei_kompletter_liste(self):
+        def neu():
+            return {"b1": {"meta": {"plattform": "youtube", "gesendet": "2026-11-25T18:00:00Z"}, "verlauf": {"3": {"views": 530}}}}
+        m = neu()
+        zahlen.youtube_api_einmischen(m, {"AAA": _yt(5)}, [], self.JETZT, vollstaendig=True)
+        self.assertTrue(m["b1"]["meta"]["nicht_auf_kanal"])
+        self.assertEqual(m["b1"]["verlauf"], {})
+        m = neu()   # Liste voll (50): nicht beurteilen
+        zahlen.youtube_api_einmischen(m, {"AAA": _yt(5)}, [], self.JETZT, vollstaendig=False)
+        self.assertNotIn("nicht_auf_kanal", m["b1"]["meta"])
+        self.assertEqual(m["b1"]["verlauf"], {"3": {"views": 530}})
+
+    def test_junger_buffer_post_wird_nicht_vorschnell_markiert(self):
+        m = {"b1": {"meta": {"plattform": "youtube", "gesendet": (self.JETZT - dt.timedelta(hours=2)).isoformat()}, "verlauf": {}}}
+        zahlen.youtube_api_einmischen(m, {}, [], self.JETZT, vollstaendig=True)
+        self.assertNotIn("nicht_auf_kanal", m["b1"]["meta"])
 
 
 class YouTubeApiLesen(unittest.TestCase):
