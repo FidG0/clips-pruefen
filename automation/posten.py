@@ -1,7 +1,7 @@
 """Freigaben von der Handyseite -> Buffer: TikTok, YouTube Shorts, Instagram Reels (Clipwreck).
 
 Läuft alle 15 Min in GitHub Actions. Slots aus config.json (13:00/16:00/19:00/20:30 plus Bonus 22:00, Berlin),
-je Plattform max. 5 pro Tag. Den Bonus-Slot gibt es nur auf ausdrücklichen Wunsch, „nächster Slot“ nimmt ihn nie.
+je Plattform max. 4 pro Tag (28.11. Marvin). Den Bonus-Slot gibt es nur auf ausdrücklichen Wunsch, „nächster Slot“ nimmt ihn nie.
 Buffer Free: max. 10 geplante Posts je Kanal. Seit 27.11. bekommt jede Freigabe sofort ihren Slot (Kalender voll),
 liegt aber im eigenen Vorrat (vorrat=True) und wird erst nachgeschoben, wenn bei Buffer Platz ist (Rolling Window).
 Ohne BUFFER_LIVE=ja nur Probelauf: info.posting.probelauf zeigt, was geplant würde, nichts geht an Buffer.
