@@ -117,6 +117,7 @@
   "storage_bucket_fertig": "fertig",
   "sperren": {
     "ton_sync_pflicht": "gruen",
+    "herkunft_pflicht": false,
     "original_pflicht": true,
     "gluecksspiel_woerter": [
       "casino",
