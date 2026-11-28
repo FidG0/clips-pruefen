@@ -1607,3 +1607,81 @@ class HashtagsUndHandles(unittest.TestCase):
     def test_handles_je_plattform(self):
         self.assertTrue(lib.handles_setzen("Schradin lacht", "instagram").startswith("@maximal_schradin"))
         self.assertTrue(lib.handles_setzen("Eli lacht", "tiktok").startswith("Eli "))   # kein geprüftes TikTok-Handle
+
+class SperrTabelle(unittest.TestCase):
+    """28.11. (P07): jede Sperre eine Zeile, ein eigener Test. Freie Karte = OK, jede Zeile ändert genau eine Sache."""
+    OK = {"titel": "NPC fährt gegen Laterne", "kanal": "Zarbex", "datei": "x.mp4", "checks": {"ton_sync": {"status": "gruen"}}}
+
+    def karte(self, **c):
+        return {**self.OK, "checks": {**self.OK["checks"], **c}}
+
+    def gesperrt(self, karte, teil, strikes=None):
+        g = lib.sperrgrund(karte, strikes=strikes)
+        self.assertIsNotNone(g)
+        self.assertIn(teil, g)
+
+    def test_sperre_frei_ohne_befund(self):
+        self.assertIsNone(lib.sperrgrund(self.OK))
+
+    def test_sperre_test_clip(self):
+        self.gesperrt({**self.OK, "titel": "TEST Gegencheck"}, "TEST-Clip")
+
+    def test_sperre_strike(self):
+        self.gesperrt(self.OK, "Strike", {"liste": [{"streamer": "zarbex"}]})
+
+    def test_sperre_abgelehnt(self):
+        self.gesperrt({**self.OK, "status": "abgelehnt"}, "Abgelehnt")
+
+    def test_sperre_gluecksspiel(self):
+        self.gesperrt({**self.OK, "titel": "Zarbex im Casino"}, "Glücksspiel")
+
+    def test_sperre_altes_original(self):
+        self.gesperrt({**self.OK, "datei": None}, "Alte Charge")
+
+    def test_sperre_keine_caption(self):
+        self.gesperrt(self.karte(caption_box={"status": "nein"}), "Caption")
+
+    def test_sperre_wiederholung(self):
+        self.gesperrt(self.karte(wiederholung={"status": "rot", "belege": ["doppelt"]}), "Wiederholung")
+
+    def test_sperre_endkontrolle_rot(self):
+        self.gesperrt(self.karte(endkontrolle={"status": "rot", "grund": "Standbild am Ende"}), "Endkontrolle rot")
+
+    def test_sperre_ton_nicht_gruen(self):
+        self.gesperrt(self.karte(ton_sync={"status": "gelb"}), "Ton-Sync-Ampel gelb")
+
+    def test_sperre_herkunft(self):
+        self.gesperrt(self.karte(herkunft={"klasse": "twitch_clip", "erlaubt": False}), "Herkunft twitch_clip")
+
+    def test_sperre_reupload_je_plattform(self):
+        import posten
+        k = self.karte(reupload_tor={"gesperrt": ["reels"], "grund": "Original läuft auf Instagram"})
+        self.assertIsNone(lib.sperrgrund(k))                       # ganze Karte bleibt frei
+        self.assertEqual(posten.reupload_gesperrt(k), {"instagram"})   # nur die Plattform mit Treffer fällt weg
+
+    def test_sperre_nur_plattformen(self):
+        import posten
+        k = self.karte(nur_plattformen={"plattformen": ["tiktok"]})
+        self.assertIsNone(lib.sperrgrund(k))
+        self.assertEqual(posten.nur_plattformen(k), {"tiktok"})
+
+    def test_sperre_bestaetigt_nicht_ok(self):
+        k = self.karte(bestaetigt={"ok": False, "sha256": "ab", "grund": "Datei weicht von der bestätigten Fassung ab"})
+        self.gesperrt(k, "Nicht die bestätigte Fassung: Datei weicht")
+        self.assertIsNone(lib.sperrgrund(self.karte(bestaetigt={"ok": True, "sha256": "ab"})))
+        self.assertIsNone(lib.sperrgrund(self.karte(bestaetigt={"ok": None, "grund": "Altbestand"})))   # unbekannt sperrt nicht
+
+    def test_sperre_texte_riskant(self):
+        self.gesperrt(self.karte(texte={"ok": False, "grund": "Wort „Verstümmelung“"}), "Texte riskant: Wort")
+
+    def test_sperre_neuer_pruefer_gesperrt_true(self):
+        self.gesperrt(self.karte(cam={"gesperrt": True}), "Facecam, wird nicht gepostet")
+
+    def test_sperre_neuer_pruefer_erlaubt_false(self):
+        self.gesperrt(self.karte(irgendwas={"erlaubt": False, "text": "neuer PC-Prüfer"}), "irgendwas: neuer PC-Prüfer")
+
+    def test_sperre_listen_und_werte_sperren_nie_die_karte(self):
+        k = self.karte(reupload_tor={"gesperrt": ["youtube"]}, abgleich_vorschau={"wert": 1.2}, bild={"ok": True},
+                       kollabo={"partner": "rewi"}, eingefroren={"sha256": "x"})
+        self.assertIsNone(lib.checks_sperre(k))
+        self.assertIsNone(lib.sperrgrund(k))

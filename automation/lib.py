@@ -952,6 +952,25 @@ def sperrgrund(karte, cfg=CONFIG, strikes=None):
     status = (c.get("ton_sync") or {}).get("status")
     if pflicht and status != pflicht:
         return f"Ton-Sync-Ampel {status or 'ungeprüft'}, gepostet wird nur bei grün."
+    return checks_sperre(karte)
+
+
+CHECK_NAMEN = {"bestaetigt": "Nicht die bestätigte Fassung", "texte": "Texte riskant", "bild": "Bild-Prüfung",
+               "cam": "Facecam", "herkunft": "Herkunft"}
+
+
+def checks_sperre(karte):
+    """28.11. (P07): eine Stelle für alle PC-Prüfer. Sperrt, wenn ein Eintrag in karte["checks"] ein Dict mit
+    gesperrt is True, erlaubt is False oder ok is False ist. Grund aus dem Feld grund (sonst text, hinweis) oder dem Namen.
+    Listen wie reupload_tor.gesperrt oder nur_plattformen sperren hier nie die ganze Karte (das regeln Reupload-Tor und
+    nur_plattformen je Plattform). Neue Prüfer am PC (bestätigt, Texte, Cam) brauchen so keinen neuen PR."""
+    for name, wert in sorted((karte.get("checks") or {}).items()):
+        if not isinstance(wert, dict):
+            continue
+        if wert.get("gesperrt") is True or wert.get("erlaubt") is False or wert.get("ok") is False:
+            grund = next((str(wert[f]) for f in ("grund", "text", "hinweis") if wert.get(f)), "")
+            titel = CHECK_NAMEN.get(name, name)
+            return f"{titel}: {grund}, wird nicht gepostet." if grund else f"{titel}, wird nicht gepostet."
     return None
 
 
