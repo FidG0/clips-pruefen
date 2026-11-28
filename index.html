@@ -60,6 +60,24 @@
   .titel { font-weight:650; margin:2px 0 6px; }
   .caption { white-space:pre-wrap; font-size:14px; color:var(--leise); max-height:7em; overflow:auto; }
   .hinweis { font-size:13px; color:var(--gelb); margin-top:6px; }
+  /* 29.11. P16: Review-Karte wie in der Zentrale (Titel zum Antippen, warum witzig, Herkunft und Plattform-Chips, Status-Grund, Alarme) */
+  .rk-chips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0 4px; }
+  .rk-chip { font-size:12.5px; padding:4px 9px; border-radius:999px; border:1px solid var(--linie2); color:#c8d6ec; text-decoration:none; }
+  .rk-chip.ok { border-color:#1f6b48; background:rgba(61,255,154,.08); color:#8dffc4; }
+  .rk-chip.rot { border-color:#7a2233; background:rgba(255,42,75,.10); color:#ff9aab; }
+  .rk-chip.gelb { border-color:#5c4d17; background:rgba(255,210,63,.08); color:#ffe08a; }
+  .rk-hooks { display:grid; gap:6px; margin:4px 0 6px; }
+  .rk-hooks button { text-align:left; font-size:14px; min-height:44px; }
+  .rk-hooks button b { font-family:var(--mono); color:var(--leise); margin-right:8px; }
+  .rk-hooks button.an { border-color:var(--cyan); background:rgba(37,226,255,.10); }
+  .rk-hooks button.an b { color:var(--cyan); }
+  .rk-warum { border:1px solid var(--linie); border-radius:8px; padding:8px 10px; margin:6px 0; font-size:14px; }
+  .rk-warum b { font-family:var(--display); color:var(--gelb); letter-spacing:1px; font-size:12px; margin-right:6px; }
+  .rk-warum .mech { font-family:var(--mono); font-size:11.5px; color:var(--gelb); }
+  .rk-grund { font-size:13px; color:var(--leise); margin-top:4px; }
+  .rk-alarme { border:1px solid var(--rot); background:rgba(255,42,75,.08); border-radius:8px; padding:8px 10px; margin-bottom:12px; font-size:13px; color:#ffc2cc; }
+  .rk-alarme summary { cursor:pointer; font-weight:650; }
+  .rk-alarme div { margin-top:6px; }
   .knoepfe { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
   .knoepfe .posten { grid-column:1 / -1; }
   .mehr { margin-top:8px; display:grid; gap:8px; }
@@ -364,7 +382,7 @@ async function clipsListe(ziel, mehr) {
   $("#sChips").innerHTML = stati.map(s => `<button data-s="${esc(s)}" class="${s === z.status ? "an" : ""}">${esc(s)}</button>`).join("");
   $("#clipsListe").innerHTML = z.daten.length ? z.daten.map(k => `<div class="karte" data-id="${esc(k.id)}">
       <div class="kopf"><span>${esc(k.kanal || "")} · ${esc(formatVon(k) || k.art || "")}</span><span class="status">${esc(k.status || "")}</span></div>
-      <div class="titel">${esc(k.titel)}</div>${ampel(k)}
+      <div class="titel">${esc(k.titel)}</div>${rkGrund(k)}${ampel(k)}
       <div class="reihe"><button class="klein" data-x="play">Ansehen</button></div>
       <div class="platzhalter"></div></div>`).join("") : `<p class="leer">Keine Clips gefunden.</p>`;
   $("#clipsMehr").innerHTML = data.length === SEITE ? `<button style="width:100%" id="mehrBtn">Mehr laden</button>` : "";
@@ -583,18 +601,65 @@ async function postenFertig(c, wahl, knopf) {
   if (error) { knopf.disabled = false; knopf.textContent = "Posten"; return toast("Fehler: " + error.message); }
   slotCache.t = 0; knopf.textContent = "Freigegeben ✓"; toast("Freigegeben. Buffer plant den Clip in wenigen Minuten ein.");
 }
+// 29.11. P16: Felder aus karten.checks (PC: tools/karten_status.py, dashboard/p16_api.handy_feld). Fehlen sie, bleibt alles wie vorher.
+const RK_PL = [["youtube", "YouTube"], ["tiktok", "TikTok"], ["reels", "Reels"]];
+const RK_HK = { vod: ["Herkunft: VOD", "ok"], live_mitschnitt: ["Herkunft: Live-Mitschnitt", "ok"], marvin_eigen: ["Herkunft: von dir bestätigt", "ok"],
+  twitch_clip: ["Herkunft: Twitch-Clip (fremd)", "rot"], fremd_bearbeitet: ["Herkunft: fremd bearbeitet", "rot"], unbekannt: ["Herkunft unbekannt", "gelb"] };
+function rkChips(k) {
+  const c = k.checks || {}, aus = [], h = c.herkunft, r = c.review || {}, tor = c.reupload_tor || {};
+  if (h?.klasse) { const [t, a] = RK_HK[h.klasse] || ["Herkunft: " + h.klasse, h.erlaubt ? "ok" : "rot"]; aus.push(`<span class="rk-chip ${a}">${esc(t)}</span>`); }
+  for (const [p, n] of RK_PL) {
+    const x = r.plattformen?.[p];
+    const st = x?.status || ((tor.gesperrt || []).includes(p) ? "gleich" : (tor.unbekannt || []).includes(p) ? "unbekannt" : null);
+    if (!st) continue;
+    if (st === "frei") aus.push(`<span class="rk-chip ok">${n} frei</span>`);
+    else if (st === "gleich" || st === "gesperrt") aus.push(x?.url ? `<a class="rk-chip rot" href="${esc(x.url)}" target="_blank" rel="noopener">${n} gesperrt: Treffer</a>` : `<span class="rk-chip rot">${n} gesperrt</span>`);
+    else aus.push(`<span class="rk-chip gelb">${n} ungeprüft</span>`);
+  }
+  return aus.length ? `<div class="rk-chips">${aus.join("")}</div>` : "";
+}
+function rkWarum(k) {
+  const r = k.checks?.review || {};
+  if (!r.warum_witzig && !r.was_passiert) return "";
+  return `<div class="rk-warum"><b>WARUM WITZIG</b>${r.mechanismus ? `<span class="mech">${esc(r.mechanismus)}</span>` : ""}
+    ${r.warum_witzig ? `<div>${esc(r.warum_witzig)}</div>` : ""}${r.was_passiert ? `<div class="rk-grund">Was passiert: ${esc(r.was_passiert)}</div>` : ""}</div>`;
+}
+function rkHooks(k) {
+  const hs = (k.checks?.review?.hooks || []).slice(0, 3);
+  if (hs.length < 2) return "";
+  return `<div class="rk-hooks" role="group" aria-label="Titel wählen">${hs.map((h, i) => `<button type="button" class="${i === 0 ? "an" : ""}" data-hook="${i}"><b>${i + 1}</b>${esc(h)}</button>`).join("")}</div>`;
+}
+function rkGrund(k) {
+  const g = k.checks?.karten_status?.grund;
+  return g && k.status !== "pruefen" ? `<div class="rk-grund">${esc(g)}</div>` : "";
+}
+let rkAlarmCache = { t: 0, liste: [] };
+async function rkAlarme() {
+  if (!$("#rkAlarme")) return;
+  if (Date.now() - rkAlarmCache.t > 60000) {
+    try { const { data } = await sb.from("info").select("wert").eq("schluessel", "alarme").maybeSingle();
+      rkAlarmCache = { t: Date.now(), liste: ((data?.wert?.liste) || []).filter(a => !a.erledigt) }; } catch (e) { return; }
+  }
+  const l = rkAlarmCache.liste, box = $("#rkAlarme"); if (!l.length || !box) return;
+  box.innerHTML = `<details class="rk-alarme"><summary>${l.length} Alarm${l.length === 1 ? "" : "e"} offen: ${esc(l[0].art || "")}</summary>
+    ${l.slice(0, 12).map(a => `<div><b>${esc(a.art || "Alarm")}:</b> ${esc(String(a.text || "").slice(0, 160))}${a.link ? ` <a href="${esc(a.link)}" target="_blank" rel="noopener">öffnen</a>` : ""}</div>`).join("")}
+    <div class="rk-grund">Abhaken in der Zentrale am PC.</div></details>`;
+}
 async function naechste(ziel, gesamt) {
   ziel = ziel || $("#inhalt");
   if (ansicht !== "pruefen") return;
   const k = queue[0];
-  if (!k) return ziel.innerHTML = `<p class="leer">Nichts mehr zu prüfen. Der PC arbeitet die Entscheidungen ab, sobald er an ist. 🎉</p>`;
+  if (!k) { ziel.innerHTML = `<div id="rkAlarme"></div><p class="leer">Nichts mehr zu prüfen. Der PC arbeitet die Entscheidungen ab, sobald er an ist. 🎉</p>`; rkAlarme(); return; }
   gewaehlt = new Set(); window.scrollTo(0, 0);
-  ziel.innerHTML = `<div class="zaehler"><span>Noch ${queue.length} offen</span><button class="klein" id="spaeter">Später</button></div>
+  ziel.innerHTML = `<div id="rkAlarme"></div><div class="zaehler"><span>Noch ${queue.length} offen</span><button class="klein" id="spaeter">Später</button></div>
     <div class="karte stapel" id="stapel">
       <div class="platz" id="platz">Lade Video …</div>
       <div class="kopf"><span>${esc(k.kanal)} · ${esc(k.art || "")}</span><span>${k.punkte ? esc(k.punkte) + " Punkte" : ""}</span></div>
       <div class="titel">${esc(k.titel)}</div>
+      ${rkHooks(k)}
       ${ampel(k)}
+      ${rkChips(k)}
+      ${rkWarum(k)}
       <div class="caption">${esc(k.caption)}</div>
       ${(k.hinweise || []).map(h => `<div class="hinweis">• ${esc(h)}</div>`).join("")}
     </div>
@@ -622,6 +687,13 @@ async function naechste(ziel, gesamt) {
   if (queue[1]) signiert(BUCKET_VORSCHAU, vorschauPfad(queue[1]));
   slotsFuellen();
   $("#spaeter").onclick = () => { queue.push(queue.shift()); naechste(); };
+  rkAlarme();
+  // 29.11. P16: Titel antippen setzt „Neuer Titel“ (geht mit Behalten als titel mit); der erste ist der jetzige Titel
+  ziel.querySelectorAll("[data-hook]").forEach(b => b.onclick = () => {
+    const hs = k.checks?.review?.hooks || [], t = hs[+b.dataset.hook] || "";
+    $("#neuerTitel").value = t && t !== k.titel ? t : "";
+    ziel.querySelectorAll("[data-hook]").forEach(x => x.classList.toggle("an", x === b));
+  });
   ziel.querySelectorAll(".gruende [data-g]").forEach(b => b.onclick = () => grundTippen(gewaehlt, b, ziel.querySelector(".gruende")));
   ziel.querySelectorAll("[data-a]").forEach(b => b.onclick = () => entscheide(b.dataset.a));
   wischen($("#stapel"));
