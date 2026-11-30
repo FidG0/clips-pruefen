@@ -659,6 +659,9 @@ class Vorrat(unittest.TestCase):
                          "karten": {"titel": "NPC fährt gegen Laterne", "kanal": "Zarbex", "datei": "a.mp4",
                                     "checks": {"ton_sync": {"status": "gruen"}}}}]
 
+            def kopieren(self, *a):
+                pass
+
             def signierter_link(self, b, p, s):
                 return "https://x/" + p
 
@@ -795,6 +798,9 @@ class VonHand(unittest.TestCase):
                          "karten": {"titel": "Monte verliert gegen den Bus", "kanal": "Montanablack", "datei": "b.mp4",
                                     "checks": {"ton_sync": {"status": "gruen"}}}}]
 
+            def kopieren(self, *a):
+                pass
+
             def signierter_link(self, b, p, s):
                 return "https://x/" + p
 
@@ -886,6 +892,9 @@ class TikTokPause(unittest.TestCase):
                 return [{"id": 20, "karte_id": "neu1", "kommentar": kommentar, "titel": None,
                          "karten": {"titel": "NPC fährt gegen Laterne", "kanal": "Zarbex", "datei": "a.mp4",
                                     "checks": {"ton_sync": {"status": "gruen"}}}}]
+
+            def kopieren(self, *a):
+                pass
 
             def signierter_link(self, b, p, s):
                 return "https://x/" + p
@@ -1400,11 +1409,98 @@ class Einfrieren(unittest.TestCase):
         self.assertEqual(posten.einfrieren(self.Sb("HTTP 400: The resource already exists"), {"id": 1}, "f", "a.mp4", True)[0],
                          "eingefroren/1_a.mp4")
         pfad, h = posten.einfrieren(self.Sb("HTTP 500"), {"id": 1}, "f", "a.mp4", True)
-        self.assertEqual(pfad, "a.mp4")
+        self.assertIsNone(pfad)   # 30.11.: keine Kopie, nichts zum Posten
         self.assertIn("nicht eingefroren", h)
         sb = self.Sb()
         self.assertEqual(posten.einfrieren(sb, {"id": 1}, "f", "a.mp4", False), ("a.mp4", None))
         self.assertEqual(sb.kopien, [])
+
+    def test_kopierfehler_postet_nichts_und_bleibt_offen(self):
+        import posten
+        raus = []
+
+        class FakeSb:
+            gespeichert = {}
+
+            def info_lesen(self, k, d=None):
+                return {"youtube_entscheid_stunden": 0} if k == "posten_regeln" else {}
+
+            def info_schreiben(self, k, w):
+                FakeSb.gespeichert[k] = w
+
+            def holen(self, t, q):
+                import urllib.parse
+                if t != "auftraege" or "posten" not in urllib.parse.unquote(q):
+                    return []
+                return [{"id": 31, "karte_id": "k31", "kommentar": "[posten]", "titel": None,
+                         "karten": {"titel": "NPC fährt gegen Laterne", "kanal": "Zarbex", "datei": "zarbex/npc_v4.mp4",
+                                    "checks": {"ton_sync": {"status": "gruen"}}}}]
+
+            def kopieren(self, b, q, z):
+                raise RuntimeError("HTTP 500")
+
+            def signierter_link(self, b, p, s):
+                raus.append(p)
+                return "https://x/" + p
+
+        class FakeBuf:
+            def kanaele(self, name):
+                return "org", {p: {"id": "c" + p} for p in ("tiktok", "instagram", "youtube")}
+
+            def post_ids(self, org, ids, status, max_seiten=1):
+                return set()
+
+            def offene_posts(self, org, ids, max_seiten=4):
+                return []
+
+            def post_planen(self, kanal, text, link, slot, meta):
+                raus.append(link)
+                return {"id": "neu" + kanal}
+
+        orig = posten.Supabase, posten.Buffer, posten.live
+        posten.Supabase, posten.Buffer, posten.live = FakeSb, FakeBuf, lambda: True
+        try:
+            posten.main()
+        finally:
+            posten.Supabase, posten.Buffer, posten.live = orig
+        z = FakeSb.gespeichert["posting"]
+        self.assertEqual(raus, [])
+        self.assertNotIn(31, z["erledigte_auftraege"])
+        self.assertEqual([g["auftrag_id"] for g in z["gesperrt"]], [31])
+        self.assertFalse(z.get("youtube_warte"))
+        self.assertFalse([e for e in z["geplant"] if e.get("karte_id") == "k31"])
+
+    def test_alte_freigaben_leben_nie_wieder_auf(self):
+        """30.11.: über 1000 erledigte Aufträge, die neue Freigabe wird gefunden und keine alte vergessen."""
+        import urllib.parse
+        import posten
+        erledigt = list(range(1, 1201))
+
+        class FakeSb:
+            gespeichert = {}
+
+            def info_lesen(self, k, d=None):
+                return {"erledigte_auftraege": list(erledigt)} if k == "posting" else {}
+
+            def info_schreiben(self, k, w):
+                FakeSb.gespeichert[k] = w
+
+            def holen(self, t, q):
+                teile = dict(urllib.parse.parse_qsl(q))
+                if t != "auftraege" or "posten" not in teile.get("kommentar", ""):
+                    return []
+                ab, n = int(teile.get("offset", 0)), min(int(teile.get("limit", 1000)), 1000)
+                return [{"id": i, "kommentar": "[posten]"} for i in range(1, 1202)][ab:ab + n]
+
+        self.assertEqual([a["id"] for a in posten.offene_freigaben(FakeSb(), set(erledigt))], [1201])
+        FakeSb.holen = lambda self, t, q: []
+        orig = posten.Supabase, posten.live
+        posten.Supabase, posten.live = FakeSb, lambda: False
+        try:
+            posten.main()
+        finally:
+            posten.Supabase, posten.live = orig
+        self.assertEqual(len(FakeSb.gespeichert["posting"]["erledigte_auftraege"]), 1200)
 
     def test_live_lauf_postet_eingefrorene_fassung(self):
         import os
