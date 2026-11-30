@@ -27,6 +27,17 @@ def aktive_plattformen(cfg=CONFIG):
     return [p for p, x in cfg.get("plattformen", {"tiktok": {"aktiv": True}}).items() if x.get("aktiv")]
 
 
+def alle_auftraege(sb, q, seite=500):
+    """30.11.: alle Treffer seitenweise. Supabase liefert höchstens 1000 Zeilen je Abfrage, bei id.asc fehlten dann die neuesten."""
+    aus, ab = [], 0
+    while True:
+        teil = sb.holen("auftraege", f"{q}&limit={seite}&offset={ab}")
+        aus += teil
+        if len(teil) < seite:
+            return aus
+        ab += seite
+
+
 def offene_freigaben(sb, erledigt):
     q = urllib.parse.urlencode({
         "select": "id,karte_id,kommentar,titel,erstellt,karten(*)",
@@ -34,7 +45,7 @@ def offene_freigaben(sb, erledigt):
         "kommentar": f"like.{CONFIG['marker']}*",
         "order": "id.asc",
     })
-    return [a for a in sb.holen("auftraege", q) if a["id"] not in erledigt]
+    return [a for a in alle_auftraege(sb, q) if a["id"] not in erledigt]
 
 
 def texte_fuer(auftrag, karte, plattform, trends):
@@ -249,7 +260,7 @@ def offene_rueckzuege(sb, erledigt):
         "or": f"(kommentar.like.{RUECKZUG}*,kommentar.like.{RAUSNEHMEN}*)",
         "order": "id.asc",
     })
-    return [a for a in sb.holen("auftraege", q) if a["id"] not in erledigt and rueckzug_art(a.get("kommentar"))]
+    return [a for a in alle_auftraege(sb, q) if a["id"] not in erledigt and rueckzug_art(a.get("kommentar"))]
 
 
 def rueckzuege_anwenden(rueck, zustand, buf, ist_live, yt=None):
@@ -488,7 +499,8 @@ def einfrieren(sb, auftrag, bucket, pfad, ist_live):
     """27.11. (Marvin: „in posten immer die beste, zuletzt bearbeitete und bestätigte Fassung, und nichts mehr
     verändert“): Bei der Freigabe wird die Videodatei nach eingefroren/<auftrag>_<name> kopiert, gepostet wird nur
     noch diese Kopie. Rendert der PC die Karte später neu (Rollout, Layout, Überarbeiten), ändert das den geplanten
-    Post nicht. Eine neue Fassung braucht eine neue Freigabe. Gibt (pfad, hinweis) zurück."""
+    Post nicht. Eine neue Fassung braucht eine neue Freigabe. Gibt (pfad, sperrgrund) zurück. 30.11.: Scheitert die
+    Kopie, wird nichts gepostet (vorher ging die veränderliche Datei raus)."""
     if not pfad or not ist_live:
         return pfad, None
     if pfad.startswith("eingefroren/"):
@@ -502,7 +514,7 @@ def einfrieren(sb, auftrag, bucket, pfad, ist_live):
         if "exists" in text.lower() or "409" in text or "Duplicate" in text:
             return ziel, None
         print(f"nicht eingefroren {pfad}: {text[:200]}")
-        return pfad, "Fassung nicht eingefroren (Kopie fehlgeschlagen), gepostet wird die aktuelle Datei."
+        return None, "Fassung nicht eingefroren (Kopie fehlgeschlagen), wird nicht gepostet. Nächster Lauf versucht es erneut."
 
 
 def eintrag(auftrag, plattform, slot_utc, text, meta):
@@ -607,7 +619,7 @@ def main():
     # 26.11.: erst zurücknehmen („Überarbeiten“, „×“), dann neue Freigaben. So wird nie ein zurückgenommener Clip geplant.
     fertig_rueck, rueck_sperren = rueckzuege_anwenden(rueck, zustand, buf, ist_live, yt)
     if ist_live:
-        zustand["erledigte_rueckzuege"] = (list(zustand.get("erledigte_rueckzuege") or []) + fertig_rueck)[-1000:]
+        zustand["erledigte_rueckzuege"] = list(zustand.get("erledigte_rueckzuege") or []) + fertig_rueck   # nie kürzen, sonst laufen alte erneut
     zustand["youtube_warte"] = [w for w in zustand.get("youtube_warte", [])
                                 if gesperrte_plattformen({"id": w.get("auftrag_id") or 0, "karte_id": w.get("karte_id")}, rueck_sperren) is None]
     strikes_raeumen(zustand, strikes, buf, yt, ist_live)
@@ -667,7 +679,11 @@ def main():
             print(f"gesperrt  {k.get('titel')}: {grund}")
             continue
         bucket, pfad = videodatei(k)
-        pfad, frost_hinweis = einfrieren(sb, a, bucket, pfad, ist_live)
+        pfad, frost_sperre = einfrieren(sb, a, bucket, pfad, ist_live)
+        if frost_sperre:   # bleibt offen, nichts geht mit der veränderlichen Datei raus
+            gesperrt.append({"auftrag_id": a["id"], "karte_id": a["karte_id"], "titel": k.get("titel"), "grund": frost_sperre})
+            print(f"gesperrt  {k.get('titel')}: {frost_sperre}")
+            continue
         link_cache = {}
         wunsch = wunsch_slots(a.get("kommentar"))   # Kalender: nur gewählte Plattformen, je im gewählten Slot
         ziel = [p for p in plattformen if p in wunsch] if wunsch else plattformen
@@ -766,8 +782,6 @@ def main():
                 e["hinweis"] = hinweise[p]
             if pfad and pfad.startswith("eingefroren/"):
                 e["eingefroren"] = pfad
-            elif frost_hinweis:
-                e["hinweis"] = ((e.get("hinweis") or "") + " " + frost_hinweis).strip()
             if p in pause:   # 27.11.: Pause, auch „sofort“ wartet
                 e.update(vorrat=True, bucket=bucket, pfad=pfad, hinweis="TikTok-Pause (0 Aufrufe): wartet, bis du fortsetzt.")
             elif wunsch.get(p) == "sofort" or not ueber_buffer(p):
@@ -866,7 +880,6 @@ def main():
     zustand["modus"] = "live" if ist_live else "probelauf"
     zustand["letzter_lauf"] = dt.datetime.now(dt.timezone.utc).isoformat()
     zustand["geplant"] = zustand["geplant"][-600:]
-    zustand["erledigte_auftraege"] = zustand["erledigte_auftraege"][-1000:]
     sb.info_schreiben("posting", zustand)
     print(f"{len(offen)} neue Freigaben ({len(gesperrt)} gesperrt), Plattformen {', '.join(plattformen)}, Modus {zustand['modus']}.")
 
