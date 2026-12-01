@@ -92,6 +92,8 @@
   .tipp { font-size:12px; color:var(--leise); text-align:center; margin-top:10px; }
   .tastenhilfe { display:none; }
   @media (hover:hover) and (pointer:fine) { .tastenhilfe { display:block; } }
+  .gesperrt { opacity:.45; }
+  .jagrund { color:var(--gelb, #e9a95e); }
   .knoepfe3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:10px; }
   .knoepfe3 button { padding:14px 6px; font-family:var(--display); font-weight:700; letter-spacing:.4px; }
   .klein { padding:6px 10px; font-size:13px; }
@@ -220,7 +222,7 @@ async function zeige() {
     ziel.innerHTML = data.length ? data.map(a => { const p = (a.kommentar || "").startsWith(MARKER); const w = p ? (a.kommentar.match(/slot:[a-z]+=(\S+)/) || [])[1] : null;
       const kom = p ? a.kommentar.slice(MARKER.length).replace(/slot:[a-z]+=\S+/g, "").trim() + (w ? (" (Slot " + new Date(w).toLocaleString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", hour: "2-digit", minute: "2-digit" }) + ")") : "") : a.kommentar;
       return `<div class="zeile"><span>${p ? "Posten" : name[a.aktion]}: ${esc(a.karten?.titel)}${kom ? "<br><small>„" + esc(kom) + "“</small>" : ""}</span>
-      <span>${a.erledigt ? "am PC erledigt" : "wartet auf PC"}</span></div>`; }).join("") : `<p class="leer">Noch keine Entscheidungen.</p>`;
+      <span>${!a.erledigt ? "wartet auf PC" : /^(abgelehnt|fehler)/.test(a.ergebnis || "") ? `<b style="color:var(--rot)">nicht angenommen</b><br><small>${esc(a.ergebnis)}</small>` : "am PC erledigt"}</span></div>`; }).join("") : `<p class="leer">Noch keine Entscheidungen.</p>`;
     return;
   }
   if (ansicht === "fertig") {   // 24.11.: neu gerenderte Originale (Bucket fertig, karten.datei), auch bei ausgeschaltetem PC
@@ -606,8 +608,9 @@ async function naechste(ziel, gesamt) {
         <button data-a="ueberarbeiten">Überarbeiten</button>
         <button class="ja" data-a="behalten">Behalten</button>
       </div>
+      <div class="tipp jagrund" id="jaGrund" aria-live="polite"></div>
       <div class="knoepfe">${sperrgrund(k) ? "" : `<select id="slotWahl" style="grid-column:1/-1" aria-label="Slot"><option value="">Nächster freier Slot (TikTok, Shorts, Reels)</option></select>`}<button class="posten" data-a="posten" style="grid-column:1/-1" ${sperrgrund(k) ? "disabled" : ""}>${sperrgrund(k) ? "Posten gesperrt: " + esc(sperrgrund(k)) : "Posten"}</button></div>
-      <div class="tipp">Karte wischen: rechts behalten, links verwerfen, hoch überarbeiten.</div>
+      <div class="tipp">Wischen blättert nur (links nächste, rechts vorige Karte), entschieden wird nur per Knopf.</div>
       <div class="tipp tastenhilfe">Tasten: J behalten · N verwerfen · U überarbeiten · P posten · Leertaste Play · C Notiz</div>
     </div>`;
   // Video erst für die aktuelle Karte laden, die nächste Signatur schon vorholen (Video selbst bleibt ungeladen).
@@ -617,18 +620,52 @@ async function naechste(ziel, gesamt) {
     const v = document.createElement("video"); v.controls = true; v.playsInline = true; v.preload = "metadata"; v.src = u;
     v.style.cssText = "width:100%;max-height:60vh;background:#000;border-radius:10px;display:block";
     v.onloadedmetadata = () => { const a = $("#stapel .ampel"); if (a) a.outerHTML = ampel(k, v.duration); };
-    p.replaceWith(v); v.id = "video";
+    p.replaceWith(v); v.id = "video"; jaBeobachten(v, k);
   });
   if (queue[1]) signiert(BUCKET_VORSCHAU, vorschauPfad(queue[1]));
-  slotsFuellen();
+  slotsFuellen(); jaAnzeigen(k);
   $("#spaeter").onclick = () => { queue.push(queue.shift()); naechste(); };
   ziel.querySelectorAll(".gruende [data-g]").forEach(b => b.onclick = () => grundTippen(gewaehlt, b, ziel.querySelector(".gruende")));
   ziel.querySelectorAll("[data-a]").forEach(b => b.onclick = () => entscheide(b.dataset.a));
   wischen($("#stapel"));
 }
+// 01.12. Design-Thread (Marvin „mache alles“, Codex-Befund 1): Behalten und Posten nur für die gesehene Fassung.
+// Die Kennung kommt aus karten.checks.fassung_id und gehört zum Videonamen (<id>__<kennung>.mp4), den der PC hochlädt.
+// Frei erst, wenn mindestens 80 % wirklich abgespielt wurden (video.played, Vorspulen zählt nicht).
+const GESEHEN = new Map();
+function gesehenAnteil(v) {
+  if (!v || !(v.duration > 0) || !isFinite(v.duration)) return 0;
+  let s = 0; for (let i = 0; i < v.played.length; i++) s += v.played.end(i) - v.played.start(i);
+  return Math.min(1, s / v.duration);
+}
+function jaGrundHandy(k) {
+  const fid = k?.checks?.fassung_id;
+  if (!fid) return "Behalten geht hier nicht: Diese Vorschau hat keine Fassungskennung (Rohschnitt oder alter Stand). Am PC prüfen oder später neu laden.";
+  const a = GESEHEN.get(k.id + "|" + fid) || 0, v = $("#video");
+  if (a < 0.8) { const rest = v && v.duration > 0 && isFinite(v.duration) ? Math.max(1, Math.ceil((0.8 - a) * v.duration)) : null;
+    return `Erst ansehen: ${rest ? "noch " + rest + " s" : "Video abspielen"}, dann ist Behalten frei.`; }
+  return "";
+}
+function jaAnzeigen(k) {
+  if (queue[0] !== k) return;
+  const g = jaGrundHandy(k), t = $("#jaGrund");
+  if (t) t.textContent = g || "Behalten bestätigt genau diese Vorschau. Gepostet wird nur über Posten.";
+  document.querySelectorAll('[data-a="behalten"],[data-a="posten"]').forEach(b => { b.classList.toggle("gesperrt", !!g); b.setAttribute("aria-disabled", String(!!g)); });
+}
+function jaBeobachten(v, k) {
+  const schluessel = k.id + "|" + (k.checks?.fassung_id || "");
+  const merk = () => { const a = gesehenAnteil(v); if (a > (GESEHEN.get(schluessel) || 0)) GESEHEN.set(schluessel, a); jaAnzeigen(k); };
+  ["timeupdate", "ended", "loadedmetadata"].forEach(t => v.addEventListener(t, merk));
+}
+function blaettern(r) {
+  if (queue.length < 2) return;
+  if (r > 0) queue.push(queue.shift()); else queue.unshift(queue.pop());
+  naechste();
+}
 async function entscheide(aktion) {
   const k = queue[0]; if (!k || entscheide.laeuft) return;
   if (aktion === "posten" && sperrgrund(k)) return toast("Posten gesperrt: " + sperrgrund(k));
+  if ((aktion === "behalten" || aktion === "posten") && jaGrundHandy(k)) return toast(jaGrundHandy(k));
   const notiz = $("#notiz").value.trim(), titel = $("#neuerTitel").value.trim();
   if (aktion === "ueberarbeiten" && !notiz) { $("#notiz").focus(); return toast("Bei Überarbeiten bitte kurz sagen, was geändert werden soll."); }
   entscheide.laeuft = true;
@@ -641,7 +678,7 @@ async function entscheide(aktion) {
     if (texte === null) return;
     const marker = aktion === "posten" ? MARKER + " " + (wahl ? PLATTF.map(p => `slot:${p}=${wahl}`).join(" ") + " " : "") + (texte ? texte + " " : "") : "";
     const echt = aktion === "posten" ? "behalten" : aktion;
-    const { data, error } = await sb.from("auftraege").insert({ karte_id: k.id, aktion: echt, kommentar: (marker + gr + notiz).trim(), titel: titel || null, von: s.session.user.id }).select("id").maybeSingle();
+    const { data, error } = await sb.from("auftraege").insert({ karte_id: k.id, aktion: echt, kommentar: (marker + gr + notiz + (echt === "behalten" ? ` [fassung:${k.checks.fassung_id}]` : "")).trim(), titel: titel || null, von: s.session.user.id }).select("id").maybeSingle();
     if (error) return toast("Fehler: " + error.message);
     queue.shift();
     naechste();
@@ -666,21 +703,22 @@ function wischen(el) {
     dx = e.touches[0].clientX - x0; dy = e.touches[0].clientY - y0;
     if (Math.abs(dy) > Math.abs(dx) * 1.4 && dy > -20) { aktiv = false; el.style.transform = ""; el.className = "karte stapel"; return; }   // normales Scrollen
     el.style.transform = `translate(${dx}px,${Math.min(0, dy)}px) rotate(${dx / 30}deg)`;
-    el.classList.toggle("t-ja", dx > schwelle); el.classList.toggle("t-nein", dx < -schwelle); el.classList.toggle("t-edit", dy < -schwelle && Math.abs(dx) < schwelle);
+
   }, { passive: true });
   el.addEventListener("touchend", () => {
     if (!aktiv) return; aktiv = false;
     el.classList.remove("ziehen", "t-ja", "t-nein", "t-edit"); el.style.transform = "";
-    if (dx > schwelle) entscheide("behalten");
-    else if (dx < -schwelle) entscheide("ablehnen");
-    else if (dy < -schwelle) entscheide("ueberarbeiten");
+    // 01.12. Design-Thread (Codex): Wischen blättert nur, nie entscheiden, das wäre zu leicht aus Versehen
+    if (dx < -schwelle) blaettern(1);
+    else if (dx > schwelle) blaettern(-1);
   });
 }
 document.addEventListener("keydown", e => {
   if (ansicht !== "pruefen" || e.ctrlKey || e.metaKey || e.altKey || !$("#stapel")) return;
   if (e.target.closest?.("textarea,input")) { if (e.key === "Escape") e.target.blur(); return; }
   // 24.11.: wie in der Zentrale J/N/U, die alten Tasten K und R gehen weiter
-  const m = { j: "behalten", ArrowRight: "behalten", n: "ablehnen", k: "ablehnen", ArrowLeft: "ablehnen", u: "ueberarbeiten", r: "ueberarbeiten", p: "posten" }[e.key];
+  if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); return blaettern(e.key === "ArrowRight" ? 1 : -1); }   // 01.12.: Pfeile blättern nur
+  const m = { j: "behalten", n: "ablehnen", k: "ablehnen", u: "ueberarbeiten", r: "ueberarbeiten", p: "posten" }[e.key];
   if (m) { e.preventDefault(); return entscheide(m); }
   if (e.key === "c") { e.preventDefault(); $("#notiz").focus(); }
   if (e.key === " ") { e.preventDefault(); const v = $("#video"); if (v) v.paused ? v.play() : v.pause(); }
