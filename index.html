@@ -248,7 +248,7 @@ async function zeige() {
         <button class="klein" id="fertig-alle" style="margin-top:6px">${fertigAlle ? "Defekte ausblenden" : "Alle anzeigen"}</button></p>` : "")
       + (k.length ? "" : `<p class="leer">Gerade kein Clip mit sauberem Ton. Die neu gerenderten kommen von selbst.</p>`)
       + k.map(c => `<div class="karte">
-      <video controls playsinline preload="none" data-pfad="${esc(c.datei)}" data-vs="${esc(vorschauPfad(c) || "")}"></video>
+      <video controls playsinline preload="none" data-kid="${esc(c.id)}" data-pfad="${esc(c.datei)}" data-vs="${esc(vorschauPfad(c) || "")}"></video>
       <div class="kopf"><span>${esc(c.kanal)}</span><span>${(c.hinweise || []).map(esc).join(" ")}</span></div>
       ${ampel(c)}
       ${defekt(c) ? `<div style="color:#e5484d;font-weight:700;font-size:14px">Ton defekt, wird neu gerendert</div>` : ""}
@@ -275,7 +275,16 @@ async function zeige() {
     const vs = [...ziel.querySelectorAll("video[data-vs]")].map(v => v.dataset.vs).filter(Boolean);
     const { data: vsl } = vs.length ? await sb.storage.from(BUCKET_VORSCHAU).createSignedUrls(vs, 3600) : { data: [] };
     const vu = Object.fromEntries((vsl || []).filter(l => l.signedUrl).map(l => [l.path, l.signedUrl]));
-    ziel.querySelectorAll("video[data-pfad]").forEach(v => { const u = vu[v.dataset.vs] || a[v.dataset.pfad]; if (u) v.src = u; });
+    ziel.querySelectorAll("video[data-pfad]").forEach(v => {
+      const u = vu[v.dataset.vs] || a[v.dataset.pfad]; if (u) v.src = u;
+      // 02.12. Codex 9: Posten aus „Fertig“ nur nach echter Wiedergabe der versionierten Vorschau (80 %)
+      const c = k.find(x => x.id === v.dataset.kid);
+      if (c && vu[v.dataset.vs] && vorschauPasst(c)) {
+        const merk = () => { const g = gesehenAnteil(v), sk = c.id + "|" + c.checks.fassung_id; if (g > (GESEHEN.get(sk) || 0)) GESEHEN.set(sk, g); fertigAnzeigen(c); };
+        ["timeupdate", "ended", "loadedmetadata"].forEach(t => v.addEventListener(t, merk));
+      }
+      if (c) fertigAnzeigen(c);
+    });
     ziel.querySelectorAll("a.laden").forEach(x => { if (d[x.dataset.pfad]) x.href = d[x.dataset.pfad]; });
     ziel.querySelectorAll(".kopieren").forEach((b, i) => b.onclick = async () => {
       try { await navigator.clipboard.writeText(k[i].caption || k[i].titel || ""); b.textContent = "Kopiert ✓"; } catch (e) { alert(k[i].caption); }
@@ -300,7 +309,9 @@ async function signiert(bucket, pfad, download) {
   return data.signedUrl;
 }
 // 480p-Vorschau bevorzugt (Feld vorschau_480), sonst die normale Vorschau. Die PC-Pipeline füllt vorschau_480 später.
-const vorschauPfad = k => k.vorschau_480 || k.vorschau;
+// 02.12. Codex 5: nie die alte vorschau_480 nehmen, sie gehört zu keiner Kennung. Nur die versionierte Vorschau zählt.
+const vorschauPfad = k => k.vorschau;
+const vorschauPasst = k => { const f = k?.checks?.fassung_id; return !!f && !!k.vorschau && String(k.vorschau).includes("__" + String(f).slice(0, 16)); };
 
 // Qualitäts-Ampel. Felder in karten.checks (jsonb), die die PC-Pipeline später füllt:
 //   { ton_sync: {status, ms}, laenge: {status, s}, untertitel: {status, hinweis} }   status: gruen | gelb | rot
@@ -574,13 +585,26 @@ async function textVorschau(k, wahl, titelNeu) {
   });
 }
 // 25.11. abends: Posten auch aus „Fertig“ (schon geprüfte Clips standen nie in der Prüf-Schlange, also gab es dort keinen Posten-Knopf)
+function jaGrundFertig(c) {
+  const fid = c?.checks?.fassung_id;
+  if (!fid) return "Posten geht hier nicht: Diese Fassung hat keine Kennung. Am PC prüfen oder Seite neu laden.";
+  if (!vorschauPasst(c)) return "Posten geht hier nicht: Vorschau und Fassung passen nicht zusammen. Seite neu laden.";
+  if ((GESEHEN.get(c.id + "|" + fid) || 0) < 0.8) return "Erst ansehen: Video bis fast zum Ende abspielen, dann ist Posten frei.";
+  return "";
+}
+function fertigAnzeigen(c) {
+  const g = jaGrundFertig(c), b = document.querySelector(`[data-fpost="${CSS.escape(c.id)}"]`);
+  if (!b) return;
+  b.classList.toggle("gesperrt", !!g); b.setAttribute("aria-disabled", String(!!g)); b.title = g;
+}
 async function postenFertig(c, wahl, knopf) {
   if (sperrgrund(c)) return toast("Posten gesperrt: " + sperrgrund(c));
+  const fg = jaGrundFertig(c); if (fg) return toast(fg);
   const texte = await textVorschau(c, wahl);   // ersetzt das alte confirm: erst Text prüfen, dann bewusst posten
   if (texte === null) return;
   knopf.disabled = true; knopf.textContent = "Wird freigegeben …";
   const { data: s } = await sb.auth.getSession();
-  const kommentar = (MARKER + " " + (wahl ? PLATTF.map(p => `slot:${p}=${wahl}`).join(" ") : "") + " " + texte).replace(/\s+/g, " ").trim();
+  const kommentar = ((MARKER + " " + (wahl ? PLATTF.map(p => `slot:${p}=${wahl}`).join(" ") : "") + " " + texte).replace(/\s+/g, " ").trim() + ` [fassung:${c.checks.fassung_id}]`);
   const { error } = await sb.from("auftraege").insert({ karte_id: c.id, aktion: "behalten", kommentar, titel: null, von: s.session.user.id });
   if (error) { knopf.disabled = false; knopf.textContent = "Posten"; return toast("Fehler: " + error.message); }
   slotCache.t = 0; knopf.textContent = "Freigegeben ✓"; toast("Freigegeben. Buffer plant den Clip in wenigen Minuten ein.");
@@ -641,6 +665,7 @@ function gesehenAnteil(v) {
 function jaGrundHandy(k) {
   const fid = k?.checks?.fassung_id;
   if (!fid) return "Behalten geht hier nicht: Diese Vorschau hat keine Fassungskennung (Rohschnitt oder alter Stand). Am PC prüfen oder später neu laden.";
+  if (!vorschauPasst(k)) return "Behalten geht hier nicht: Vorschau und Fassung passen nicht zusammen. Seite neu laden.";
   const a = GESEHEN.get(k.id + "|" + fid) || 0, v = $("#video");
   if (a < 0.8) { const rest = v && v.duration > 0 && isFinite(v.duration) ? Math.max(1, Math.ceil((0.8 - a) * v.duration)) : null;
     return `Erst ansehen: ${rest ? "noch " + rest + " s" : "Video abspielen"}, dann ist Behalten frei.`; }
@@ -680,14 +705,15 @@ async function entscheide(aktion) {
     const echt = aktion === "posten" ? "behalten" : aktion;
     const { data, error } = await sb.from("auftraege").insert({ karte_id: k.id, aktion: echt, kommentar: (marker + gr + notiz + (echt === "behalten" ? ` [fassung:${k.checks.fassung_id}]` : "")).trim(), titel: titel || null, von: s.session.user.id }).select("id").maybeSingle();
     if (error) return toast("Fehler: " + error.message);
-    queue.shift();
+    { const i = queue.findIndex(c => c.id === k.id); if (i >= 0) queue.splice(i, 1); }   // 02.12. Codex 12: die gesendete Karte, nicht die vorderste
     naechste();
     toast({ behalten: "Behalten", ablehnen: "Verworfen", ueberarbeiten: "Zum Überarbeiten", posten: "Zum Posten" }[aktion], data?.id ? async () => {
       // .select() zeigt, ob wirklich eine Zeile gelöscht wurde. Hat der PC den Auftrag schon erledigt, gibt es nichts mehr zurückzunehmen.
       const { data: weg, error: e } = await sb.from("auftraege").delete().eq("id", data.id).is("erledigt", null).select("id");
       if (e) return toast("Rückgängig nicht möglich: " + e.message);
       if (!weg?.length) return toast("Zu spät: Der PC hat das schon erledigt.");
-      queue.unshift(k); naechste();
+      if (!queue.some(c => c.id === k.id)) queue.unshift(k);
+      naechste();
     } : null);
   } finally { entscheide.laeuft = false; }
 }
