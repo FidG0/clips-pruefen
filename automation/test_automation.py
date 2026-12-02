@@ -2176,3 +2176,38 @@ class FassungBindung(unittest.TestCase):
         finally:
             _posten.freigabe_gueltig = alt
         self.assertEqual(ids, [1])
+
+
+class PauseNutztEingefrorene(unittest.TestCase):
+    """02.12. Codex P1 (2. Recheck): TikTok-Pause holt den Post mit der eingefrorenen Kopie zurück, nie mit dem aktuellen Original."""
+
+    def _lauf(self, g):
+        import datetime as dt
+
+        class Sb:
+            def holen(self, t, q):
+                return [{"datei": "fertig/NEU_B.mp4", "checks": {}}]
+
+        class Buf:
+            def post_loeschen(self, i):
+                pass
+        jetzt = dt.datetime.now(dt.timezone.utc)
+        g.update(plattform="tiktok", status="geplant", buffer_id="b1",
+                 slot_utc=(jetzt + dt.timedelta(hours=5)).isoformat(), slot_lokal="x", titel="t")
+        _posten.pause_zurueckholen(Sb(), {"geplant": [g]}, Buf(), True, jetzt)
+        return g
+
+    def test_eingefrorene_kopie_bleibt(self):
+        g = self._lauf({"karte_id": "k", "eingefroren": "eingefroren/7_A.mp4"})
+        self.assertTrue(g["vorrat"])
+        self.assertEqual(g["pfad"], "eingefroren/7_A.mp4")
+
+    def test_ohne_eingefroren_altes_verhalten(self):
+        old = _posten.videodatei
+        _posten.videodatei = lambda k: ("fertig", k["datei"])
+        try:
+            g = self._lauf({"karte_id": "k"})
+        finally:
+            _posten.videodatei = old
+        self.assertEqual(g["pfad"], "fertig/NEU_B.mp4")
+
