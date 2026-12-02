@@ -9,6 +9,12 @@ from zoneinfo import ZoneInfo
 import csv_import
 import lib
 import zahlen
+import posten as _posten
+
+# 02.12. Codex 1: Die älteren Tests bauen Freigaben ohne Fassungsmarker. Für sie ist die Fassungsprüfung ausgeschaltet,
+# die echte Prüfung testet die Klasse FassungBindung unten (gegen _FASSUNG_ECHT).
+_FASSUNG_ECHT = _posten.freigabe_gueltig
+_posten.freigabe_gueltig = lambda a: (True, "")
 
 UTC = dt.timezone.utc
 BER = ZoneInfo("Europe/Berlin")
@@ -2097,3 +2103,49 @@ class YouTubeApiLesen(unittest.TestCase):
         lib._roh = roh
         self.assertEqual(self.yt().eigene_video_ids(), ["AAA", "BBB"])
         self.assertIn("playlistId=UUx", self.urls[1])
+
+
+class FassungBindung(unittest.TestCase):
+    """02.12. Codex 1: der Posting-Job postet nur Freigaben, die der PC nicht abgelehnt hat und deren Fassung noch aktuell ist."""
+
+    FID = "ab12cd34ef56ab78ab12cd34ef56ab78"
+
+    def _a(self, komm, ergebnis=None, fid=FID):
+        return {"id": 1, "karte_id": "k", "kommentar": komm, "ergebnis": ergebnis, "karten": {"checks": {"fassung_id": fid}}}
+
+    def test_passender_marker_ok(self):
+        self.assertTrue(_FASSUNG_ECHT(self._a("[posten] [fassung:ab12cd34ef56ab78]"))[0])
+
+    def test_ohne_marker_gesperrt(self):
+        self.assertFalse(_FASSUNG_ECHT(self._a("[posten]"))[0])
+
+    def test_andere_fassung_gesperrt(self):
+        self.assertFalse(_FASSUNG_ECHT(self._a("[posten] [fassung:1111111122222222]"))[0])
+
+    def test_nur_letzter_marker_zaehlt(self):
+        self.assertFalse(_FASSUNG_ECHT(self._a("[posten] [fassung:ab12cd34ef56ab78] [fassung:1111111122222222]"))[0])
+        self.assertTrue(_FASSUNG_ECHT(self._a("[posten] [fassung:1111111122222222] [fassung:ab12cd34ef56ab78]"))[0])
+
+    def test_abgelehnt_bleibt_gesperrt_auch_bei_neuer_fassung(self):
+        # Auftrag für Fassung A wurde abgelehnt; die Karte hat jetzt Fassung B mit B-Marker im Auftrag? Nein: A-Marker passt nicht zu B.
+        self.assertFalse(_FASSUNG_ECHT(self._a("[posten] [fassung:ab12cd34ef56ab78]", ergebnis="abgelehnt: Fassung geändert"))[0])
+        self.assertFalse(_FASSUNG_ECHT(self._a("[posten] [fassung:ab12cd34ef56ab78]", ergebnis="fehler: x"))[0])
+
+    def test_karte_ohne_kennung_gesperrt(self):
+        self.assertFalse(_FASSUNG_ECHT(self._a("[posten] [fassung:ab12cd34ef56ab78]", fid=""))[0])
+
+    def test_offene_freigaben_filtert(self):
+        zeilen = [self._a("[posten] [fassung:ab12cd34ef56ab78]"),
+                  {**self._a("[posten]"), "id": 2},
+                  {**self._a("[posten] [fassung:ab12cd34ef56ab78]", ergebnis="abgelehnt: x"), "id": 3}]
+
+        class Sb:
+            def holen(self, t, q):
+                return zeilen if "offset=0" in q else []
+        alt = _posten.freigabe_gueltig
+        _posten.freigabe_gueltig = _FASSUNG_ECHT
+        try:
+            ids = [a["id"] for a in _posten.offene_freigaben(Sb(), set())]
+        finally:
+            _posten.freigabe_gueltig = alt
+        self.assertEqual(ids, [1])

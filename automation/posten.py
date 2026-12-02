@@ -38,14 +38,45 @@ def alle_auftraege(sb, q, seite=500):
         ab += seite
 
 
+FASSUNG_RE = re.compile(r"\[fassung:([0-9a-fA-F]{8,128})\]")
+
+
+def freigabe_gueltig(a):
+    """02.12. Codex 1: nur Freigaben posten, die der PC nicht abgelehnt hat und deren gesehene Fassung noch die aktuelle ist.
+    Letzter [fassung:..]-Marker im Kommentar muss zu karten.checks.fassung_id passen (Anfang gleich, Handy kürzt nie unter 8).
+    Ohne Marker (altes Handy) oder bei anderer Fassung: nicht posten. Rückgabe: (ok, Grund)."""
+    erg = (a.get("ergebnis") or "").strip().lower()
+    if erg.startswith("abgelehnt") or erg.startswith("fehler"):
+        return False, "vom PC abgelehnt: " + erg[:80]
+    treffer = FASSUNG_RE.findall(a.get("kommentar") or "")
+    if not treffer:
+        return False, "ohne gesehene Fassung (kein Marker)"
+    soll = str(((a.get("karten") or {}).get("checks") or {}).get("fassung_id") or "").lower()
+    if not soll:
+        return False, "Karte ohne Fassungskennung"
+    m = treffer[-1].lower()
+    if not (soll.startswith(m) or m.startswith(soll)):
+        return False, "Fassung inzwischen geändert"
+    return True, ""
+
+
 def offene_freigaben(sb, erledigt):
     q = urllib.parse.urlencode({
-        "select": "id,karte_id,kommentar,titel,erstellt,karten(*)",
+        "select": "id,karte_id,kommentar,titel,erstellt,ergebnis,karten(*)",
         "aktion": "eq.behalten",
         "kommentar": f"like.{CONFIG['marker']}*",
         "order": "id.asc",
     })
-    return [a for a in alle_auftraege(sb, q) if a["id"] not in erledigt]
+    aus = []
+    for a in alle_auftraege(sb, q):
+        if a["id"] in erledigt:
+            continue
+        ok, grund = freigabe_gueltig(a)
+        if ok:
+            aus.append(a)
+        else:
+            print(f"Freigabe {a['id']} übersprungen: {grund}")
+    return aus
 
 
 def texte_fuer(auftrag, karte, plattform, trends):
