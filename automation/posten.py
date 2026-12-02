@@ -354,6 +354,9 @@ def pause_zurueckholen(sb, zustand, buf, ist_live, jetzt):
                 raise RuntimeError("Buffer nicht erreichbar")
             if slot <= jetzt + dt.timedelta(minutes=3):
                 raise RuntimeError("zu knapp vor dem Senden")
+            if not g.get("pfad") and g.get("eingefroren"):
+                # 02.12. Codex P1 (2. Recheck): die freigegebene Fassung ist die eingefrorene Kopie, nie das aktuelle Cloud-Original
+                g["bucket"], g["pfad"] = g.get("eingefroren_bucket") or CONFIG.get("storage_bucket_fertig", "fertig"), g["eingefroren"]
             if not g.get("pfad"):
                 q = urllib.parse.urlencode({"select": "*", "id": "eq." + str(g.get("karte_id"))})
                 g["bucket"], g["pfad"] = videodatei((sb.holen("karten", q) or [{}])[0])
@@ -825,6 +828,7 @@ def main():
                 e["hinweis"] = hinweise[p]
             if pfad and pfad.startswith("eingefroren/"):
                 e["eingefroren"] = pfad
+                e["eingefroren_bucket"] = bucket
             if p in pause:   # 27.11.: Pause, auch „sofort“ wartet
                 e.update(vorrat=True, bucket=bucket, pfad=pfad, hinweis="TikTok-Pause (0 Aufrufe): wartet, bis du fortsetzt.")
             elif wunsch.get(p) == "sofort" or not ueber_buffer(p):
