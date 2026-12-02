@@ -84,6 +84,15 @@ class Supabase:
         return _anfrage(f"{self.url}/storage/v1/object/copy", "POST",
                         {"bucketId": bucket, "sourceKey": quelle, "destinationKey": ziel}, self.kopf)
 
+    def sha24(self, bucket, pfad):
+        """02.12. Codex P1: Inhalts-Kennung (sha256, erste 24 Zeichen) einer Datei im Storage, wie entscheid.fassung_id."""
+        import hashlib
+        h = hashlib.sha256()
+        with urllib.request.urlopen(self.signierter_link(bucket, pfad, 300), timeout=120) as r:
+            for block in iter(lambda: r.read(1 << 20), b""):
+                h.update(block)
+        return h.hexdigest()[:24]
+
     def signierter_link(self, bucket, pfad, sekunden):
         pfad_q = urllib.parse.quote(pfad)
         r = _anfrage(f"{self.url}/storage/v1/object/sign/{bucket}/{pfad_q}", "POST", {"expiresIn": int(sekunden)}, self.kopf)

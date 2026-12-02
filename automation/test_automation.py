@@ -2110,7 +2110,7 @@ class FassungBindung(unittest.TestCase):
 
     FID = "ab12cd34ef56ab78ab12cd34ef56ab78"
 
-    def _a(self, komm, ergebnis=None, fid=FID):
+    def _a(self, komm, ergebnis="ok", fid=FID):
         return {"id": 1, "karte_id": "k", "kommentar": komm, "ergebnis": ergebnis, "karten": {"checks": {"fassung_id": fid}}}
 
     def test_passender_marker_ok(self):
@@ -2130,6 +2130,33 @@ class FassungBindung(unittest.TestCase):
         # Auftrag für Fassung A wurde abgelehnt; die Karte hat jetzt Fassung B mit B-Marker im Auftrag? Nein: A-Marker passt nicht zu B.
         self.assertFalse(_FASSUNG_ECHT(self._a("[posten] [fassung:ab12cd34ef56ab78]", ergebnis="abgelehnt: Fassung geändert"))[0])
         self.assertFalse(_FASSUNG_ECHT(self._a("[posten] [fassung:ab12cd34ef56ab78]", ergebnis="fehler: x"))[0])
+
+    def test_ohne_pc_bestaetigung_gesperrt(self):
+        # Codex P1: leeres ergebnis = PC hat die Fassung noch nicht geprueft
+        self.assertFalse(_FASSUNG_ECHT(self._a("[posten] [fassung:ab12cd34ef56ab78]", ergebnis=None))[0])
+        self.assertFalse(_FASSUNG_ECHT(self._a("[posten] [fassung:ab12cd34ef56ab78]", ergebnis=""))[0])
+
+    def test_nur_aus_dem_plan_genommen_gesperrt(self):
+        self.assertFalse(_FASSUNG_ECHT(self._a("[posten] [fassung:ab12cd34ef56ab78]", ergebnis="nur aus dem Plan genommen"))[0])
+
+    def test_schon_entschieden_ok(self):
+        self.assertTrue(_FASSUNG_ECHT(self._a("[posten] [fassung:ab12cd34ef56ab78]", ergebnis="schon entschieden, nur posten"))[0])
+
+    def test_einfrieren_fassung_abweichend_gesperrt(self):
+        class Sb:
+            def kopieren(self, b, p, z): pass
+            def sha24(self, b, p): return "ffffffffffffffffffffffff"
+        auftrag = {"id": 7, "karten": {"checks": {"fertig_sha": "aaaaaaaaaaaaaaaaaaaaaaaa"}}}
+        ziel, fehler = _posten.einfrieren(Sb(), auftrag, "fertig", "k.mp4", True)
+        self.assertIsNone(ziel); self.assertTrue(fehler)
+
+    def test_einfrieren_fassung_passt(self):
+        class Sb:
+            def kopieren(self, b, p, z): pass
+            def sha24(self, b, p): return "aaaaaaaaaaaaaaaaaaaaaaaa"
+        auftrag = {"id": 7, "karten": {"checks": {"fertig_sha": "aaaaaaaaaaaaaaaaaaaaaaaa"}}}
+        ziel, fehler = _posten.einfrieren(Sb(), auftrag, "fertig", "k.mp4", True)
+        self.assertTrue(ziel); self.assertIsNone(fehler)
 
     def test_karte_ohne_kennung_gesperrt(self):
         self.assertFalse(_FASSUNG_ECHT(self._a("[posten] [fassung:ab12cd34ef56ab78]", fid=""))[0])
