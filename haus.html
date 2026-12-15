@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a18">
+<meta name="robots" content="noindex, nofollow">
+<title>Agenten-Haus</title>
+<style>
+:root {
+  --grund: #0b0a18; --flaeche: #15132b; --flaeche2: #1d1a3a; --linie: #2c2852;
+  --text: #ecebff; --leise: #9c98c4; --akzent: #b9a8ff; --gruen: #5ee0a0; --gelb: #ffd166; --rot: #ff6b81; --blau: #6cc6ff;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--grund); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { background: radial-gradient(120% 60% at 50% -10%, #2a1f5c 0%, var(--grund) 60%) fixed; min-height: 100vh; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+a { color: var(--akzent); }
+header { position: sticky; top: 0; z-index: 5; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: rgba(11,10,24,.88); backdrop-filter: blur(10px); border-bottom: 1px solid var(--linie); }
+.kopf { display: flex; align-items: center; gap: 10px; }
+.kopf h1 { font-size: 19px; margin: 0; letter-spacing: .2px; flex: 1; }
+.kopf h1 b { color: var(--akzent); }
+.knopf-klein { background: none; border: 1px solid var(--linie); color: var(--leise); border-radius: 10px; padding: 6px 10px; font: inherit; font-size: 13px; }
+#pc { margin-top: 8px; border-radius: 12px; padding: 9px 12px; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+#pc.an { background: rgba(94,224,160,.12); border: 1px solid rgba(94,224,160,.35); }
+#pc.aus { background: rgba(255,209,102,.10); border: 1px solid rgba(255,209,102,.35); }
+#pc .punkt { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+#pc.an .punkt { background: var(--gruen); box-shadow: 0 0 10px var(--gruen); }
+#pc.aus .punkt { background: var(--gelb); }
+#pc a { margin-left: auto; font-weight: 600; text-decoration: none; }
+main { padding: 12px 14px; max-width: 720px; margin: 0 auto; }
+nav.unten { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr); background: rgba(13,12,28,.95); backdrop-filter: blur(10px); border-top: 1px solid var(--linie); padding-bottom: env(safe-area-inset-bottom); }
+nav.unten button { background: none; border: 0; color: var(--leise); font: inherit; font-size: 11.5px; padding: 8px 0 9px; display: flex; flex-direction: column; align-items: center; gap: 2px; position: relative; }
+nav.unten button .sym { font-size: 20px; line-height: 1; filter: grayscale(.6); }
+nav.unten button.an { color: var(--text); }
+nav.unten button.an .sym { filter: none; }
+nav.unten button.an::before { content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 2px; border-radius: 2px; background: var(--akzent); }
+nav.unten .zahl { position: absolute; top: 4px; left: 56%; background: var(--rot); color: #fff; font-size: 10.5px; font-weight: 700; border-radius: 9px; padding: 0 5px; min-width: 16px; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--leise); margin: 18px 4px 8px; font-weight: 600; }
+.karte { background: linear-gradient(180deg, var(--flaeche2), var(--flaeche)); border: 1px solid var(--linie); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; box-shadow: 0 6px 18px rgba(0,0,0,.25); }
+.karte.wartet { border-color: rgba(255,209,102,.55); box-shadow: 0 0 0 1px rgba(255,209,102,.15), 0 6px 18px rgba(0,0,0,.25); }
+.zeile { display: flex; align-items: center; gap: 10px; }
+.avatar { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-weight: 700; font-size: 16px; flex: none; color: #120f26; }
+.name { font-weight: 650; }
+.klein { font-size: 13px; color: var(--leise); }
+.titel { margin: 6px 0 2px; font-size: 14.5px; }
+.schritt { font-size: 13px; color: var(--leise); margin-top: 4px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.s-arbeitet { color: var(--gruen); background: rgba(94,224,160,.12); }
+.s-wartet { color: var(--gelb); background: rgba(255,209,102,.13); }
+.s-bereit { color: var(--blau); background: rgba(108,198,255,.12); }
+.s-fertig, .s-pause { color: var(--leise); background: rgba(156,152,196,.12); }
+.s-rot { color: var(--rot); background: rgba(255,107,129,.12); }
+.knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.knopf { appearance: none; border: 1px solid var(--linie); background: #241f48; color: var(--text); border-radius: 11px; padding: 8px 12px; font: inherit; font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.knopf.haupt { background: linear-gradient(180deg, #b9a8ff, #8f78ff); color: #140f2e; border: 0; font-weight: 650; }
+.knopf:disabled { opacity: .5; }
+.leer { text-align: center; color: var(--leise); padding: 26px 10px; font-size: 14px; }
+.filter { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; }
+.filter button { flex: none; background: var(--flaeche); color: var(--leise); border: 1px solid var(--linie); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; }
+.filter button.an { background: var(--akzent); color: #140f2e; border-color: var(--akzent); font-weight: 600; }
+textarea, input, select { width: 100%; background: #100e22; color: var(--text); border: 1px solid var(--linie); border-radius: 12px; padding: 11px 12px; font: inherit; }
+textarea { min-height: 110px; resize: vertical; }
+label.wahl { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border: 1px solid var(--linie); border-radius: 12px; margin-top: 8px; background: #120f26; }
+label.wahl input { width: auto; margin-top: 4px; }
+.balken { height: 8px; border-radius: 6px; background: #100e22; overflow: hidden; margin-top: 6px; }
+.balken i { display: block; height: 100%; border-radius: 6px; }
+.zahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.zahlen .gross { font-size: 24px; font-weight: 700; margin-top: 2px; }
+.saeulen { display: flex; align-items: flex-end; gap: 6px; height: 110px; margin-top: 10px; }
+.saeulen div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; }
+.saeulen span { width: 100%; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, #b9a8ff, #6a55e0); min-height: 2px; }
+.saeulen small { font-size: 11px; color: var(--leise); }
+.hinweis { font-size: 13px; color: var(--leise); background: rgba(185,168,255,.07); border: 1px dashed var(--linie); border-radius: 12px; padding: 10px 12px; margin: 10px 0; }
+.toast { position: fixed; left: 50%; bottom: calc(86px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #2b2556; color: var(--text); padding: 10px 16px; border-radius: 12px; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.4); z-index: 9; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; }
+.toast.zeigen { opacity: 1; }
+#login { max-width: 380px; margin: 14vh auto 0; display: grid; gap: 10px; padding: 0 18px; }
+#login[hidden], [hidden] { display: none !important; }
+#login h1 { text-align: center; margin: 0 0 6px; }
+.fehler { color: var(--rot); font-size: 14px; min-height: 1em; }
+.pr-zahl { font-variant-numeric: tabular-nums; }
+.plus { color: var(--gruen); } .minus { color: var(--rot); }
+</style>
+</head>
+<body>
+<form id="login" hidden>
+  <h1>Agenten-<b style="color:var(--akzent)">Haus</b></h1>
+  <input id="mail" type="email" autocomplete="username" placeholder="E-Mail" required>
+  <input id="pw" type="password" autocomplete="current-password" placeholder="Passwort" required>
+  <button class="knopf haupt" type="submit" style="justify-content:center">Anmelden</button>
+  <div id="loginfehler" class="fehler"></div>
+</form>
+
+<div id="app" hidden>
+<header>
+  <div class="kopf">
+    <h1>Agenten-<b>Haus</b></h1>
+    <button class="knopf-klein" id="neu" title="Neu laden">↻</button>
+    <button class="knopf-klein" id="abmelden">Abmelden</button>
+  </div>
+  <div id="pc" class="aus"><span class="punkt"></span><span id="pctext">Lade Stand …</span></div>
+</header>
+<main id="inhalt"></main>
+<nav class="unten">
+  <button data-ansicht="agenten" class="an"><span class="sym">🏠</span>Agenten<span class="zahl" id="z-agenten" hidden></span></button>
+  <button data-ansicht="prs"><span class="sym">🔀</span>Änderungen<span class="zahl" id="z-prs" hidden></span></button>
+  <button data-ansicht="besprechung"><span class="sym">🗣️</span>Besprechung</button>
+  <button data-ansicht="zahlen"><span class="sym">📊</span>Zahlen</button>
+  <button data-ansicht="auftrag"><span class="sym">✍️</span>Auftrag</button>
+</nav>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+// Agenten-Haus Spiegel (15.12.2026). Zeigt den letzten Stand, den der PC nach Supabase schreibt (Tabelle haus_stand).
+// Läuft ohne PC. Schutz: Login plus Zeilenschutz (nur Konten in "erlaubt"). In dieser Datei stehen keine privaten Daten.
+const URL_ = "https://ycmecdixsdfhcspqeinw.supabase.co";
+const KEY = "sb_publishable_cyLyZvgu7N2RbPv58E7aBA_AigcopE6";   // öffentlich gedacht, Schutz über Login + Zeilenschutz
+const PC_LIVE = "http://100.93.141.24:8810/";                    // Haus live über Tailscale (nur Marvins Netz)
+const sb = supabase.createClient(URL_, KEY);
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sicherLink = u => /^https:\/\/(claude\.ai|github\.com)\//.test(String(u || "")) ? String(u) : "";   // codex:// geht am Handy nicht
+const STATUS = { arbeitet: "arbeitet", wartet: "wartet auf dich", bereit: "bereit", fertig: "fertig", pause: "Pause (PC aus)" };
+const FARBEN = ["#b9a8ff", "#5ee0a0", "#ffd166", "#6cc6ff", "#ff9ecf", "#ffb37a", "#9be7ff", "#c3f584"];
+let ansicht = "agenten", stand = {}, filter = "alle", pcAn = false;
+
+function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("zeigen"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("zeigen"), 2600); }
+function vor(iso) {
+  if (!iso) return "unbekannt";
+  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (min < 1) return "gerade eben"; if (min < 60) return `vor ${min} Min`;
+  if (min < 48 * 60) return `vor ${Math.round(min / 60)} Std`; return `vor ${Math.round(min / 1440)} Tagen`;
+}
+function uhr(iso) { return iso ? new Date(iso).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "?"; }
+function farbe(t) { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return FARBEN[h % FARBEN.length]; }
+function neueSitzung(text, repo) {
+  const p = new URLSearchParams(); if (text) p.set("q", text); if (repo) p.set("repo", repo);
+  return "https://claude.ai/code/new?" + p.toString().replace(/\+/g, "%20");
+}
+async function kopierenUndOeffnen(text, link) {
+  try { await navigator.clipboard.writeText(text); toast("Kopiert. In der Claude-App einfügen und senden."); } catch (e) { toast("Kopieren ging nicht, Text bitte selbst markieren."); }
+  if (link) setTimeout(() => { location.href = link; }, 700);
+}
+
+async function start() {
+  const { data } = await sb.auth.getSession();
+  $("#login").hidden = !!data.session; $("#app").hidden = !data.session;
+  if (data.session) laden();
+}
+$("#login").onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await sb.auth.signInWithPassword({ email: $("#mail").value.trim(), password: $("#pw").value });
+  $("#loginfehler").textContent = error ? "Anmeldung fehlgeschlagen: " + error.message : "";
+  if (!error) start();
+};
+$("#abmelden").onclick = async () => { await sb.auth.signOut(); stand = {}; $("#inhalt").innerHTML = ""; start(); };
+$("#neu").onclick = () => laden();
+document.querySelectorAll("nav.unten [data-ansicht]").forEach(b => b.onclick = () => {
+  ansicht = b.dataset.ansicht; document.querySelectorAll("nav.unten [data-ansicht]").forEach(x => x.classList.toggle("an", x === b));
+  window.scrollTo(0, 0); zeige();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("#app").hidden) laden(); });
+
+async function laden() {
+  const [s, info] = await Promise.all([
+    sb.from("haus_stand").select("teil,daten,stand"),
+    sb.from("info").select("wert").eq("schluessel", "pc").maybeSingle()]);
+  if (s.error) { $("#inhalt").innerHTML = `<div class="leer">Stand nicht lesbar: ${esc(s.error.message)}</div>`; return; }
+  stand = {}; for (const z of s.data || []) stand[z.teil] = { ...z.daten, _stand: z.stand };
+  // PC gilt als an, wenn der Haus-Abgleich oder der Clips-Abgleich vor höchstens 3 Minuten lief.
+  const zeiten = (s.data || []).map(z => new Date(z.stand).getTime());
+  const clips = info.data?.wert?.letzter_abgleich ? info.data.wert.letzter_abgleich * 1000 : 0;
+  const letzter = Math.max(0, clips, ...zeiten);
+  pcAn = letzter && Date.now() - letzter < 3 * 60000;
+  const pc = $("#pc"); pc.className = pcAn ? "an" : "aus";
+  $("#pctext").innerHTML = !letzter ? "Noch kein Stand vom PC da."
+    : pcAn ? "PC an, Stand ist aktuell." : `PC aus. Das ist der Stand von ${esc(uhr(new Date(letzter).toISOString()))} (${vor(new Date(letzter).toISOString())}).`;
+  if (pcAn) $("#pctext").insertAdjacentHTML("afterend", `<a href="${PC_LIVE}">Live-Haus öffnen</a>`);
+  const wartende = (stand.agenten?.liste || []).filter(a => a.status === "wartet").length;
+  const zA = $("#z-agenten"); zA.hidden = !wartende; zA.textContent = wartende;
+  const offenePRs = (stand.prs?.liste || []).filter(p => !p.entwurf).length;
+  const zP = $("#z-prs"); zP.hidden = !offenePRs; zP.textContent = offenePRs;
+  zeige();
+}
+
+function zeige() {
+  const f = { agenten: zeigeAgenten, prs: zeigePRs, besprechung: zeigeBesprechung, zahlen: zeigeZahlen, auftrag: zeigeAuftrag }[ansicht];
+  f();
+}
+
+function zeigeAgenten() {
+  const liste = (stand.agenten?.liste || []).slice();
+  const reihenfolge = { wartet: 0, arbeitet: 1, bereit: 2, pause: 3, fertig: 4 };
+  liste.sort((a, b) => (reihenfolge[a.status] ?? 5) - (reihenfolge[b.status] ?? 5) || String(b.zeit).localeCompare(String(a.zeit)));
+  const projekte = [...new Set(liste.map(a => a.projekt || "Sonstiges"))];
+  const sichtbar = liste.filter(a => filter === "alle" || (filter === "wartet" ? a.status === "wartet" : (a.projekt || "Sonstiges") === filter));
+  let h = `<div class="filter">${["alle", "wartet", ...projekte].map(p => `<button data-f="${esc(p)}" class="${p === filter ? "an" : ""}">${esc(p === "alle" ? "Alle" : p === "wartet" ? "Wartet auf dich" : p)}</button>`).join("")}</div>`;
+  if (!pcAn && liste.some(a => a.art === "pc")) h += `<div class="hinweis">PC aus: Threads, die auf dem PC laufen, machen gerade Pause. Cloud-Threads arbeiten weiter.</div>`;
+  if (!sichtbar.length) h += `<div class="leer">${liste.length ? "Hier ist gerade niemand." : "Noch kein Stand vom PC. Er kommt beim nächsten PC-Start."}</div>`;
+  for (const a of sichtbar) {
+    const st = !pcAn && a.art === "pc" && a.status === "arbeitet" ? "pause" : a.status;
+    const link = sicherLink(a.link);
+    h += `<div class="karte ${st === "wartet" ? "wartet" : ""}">
+      <div class="zeile">
+        <div class="avatar" style="background:${farbe(a.name || a.id)}">${esc((a.name || "?").slice(0, 1))}</div>
+        <div style="flex:1;min-width:0"><div class="name">${esc(a.name || "Agent")} <span class="klein">${esc(a.modell || "")}</span></div>
+          <div class="klein">${esc(a.projekt || "")}${a.raum ? " · " + esc(a.raum) : ""} · ${a.art === "cloud" ? "Cloud" : a.art === "codex" ? "Codex" : "PC"}</div></div>
+        <span class="chip s-${esc(st)}">${esc(STATUS[st] || st || "?")}</span>
+      </div>
+      ${a.titel ? `<div class="titel">${esc(a.titel)}</div>` : ""}
+      ${a.letzter_schritt ? `<div class="schritt">${esc(a.letzter_schritt)} <span class="klein">· ${vor(a.zeit)}</span></div>` : ""}
+      <div class="knoepfe">
+        ${link ? `<a class="knopf haupt" href="${esc(link)}">Zum Thread</a>` : ""}
+        ${link ? `<button class="knopf" data-antwort="${esc(a.id)}">Antwort schreiben</button>` : ""}
+      </div></div>`;
+  }
+  $("#inhalt").innerHTML = h;
+  document.querySelectorAll(".filter [data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; zeigeAgenten(); });
+  document.querySelectorAll("[data-antwort]").forEach(b => b.onclick = () => antwortFenster(liste.find(a => a.id === b.dataset.antwort)));
+}
+
+function antwortFenster(a) {
+  if (!a) return;
+  const karte = document.createElement("div");
+  karte.className = "karte"; karte.innerHTML = `<div class="name">Antwort an ${esc(a.name)}</div>
+    <div class="klein" style="margin:4px 0 8px">Der Text wird kopiert und der Thread geht in der Claude-App auf. Dort einfügen und senden.</div>
+    <textarea placeholder="Was soll ${esc(a.name)} wissen?"></textarea>
+    <div class="knoepfe"><button class="knopf haupt">Kopieren und hinspringen</button><button class="knopf">Abbrechen</button></div>`;
+  $("#inhalt").prepend(karte); window.scrollTo(0, 0); karte.querySelector("textarea").focus();
+  const [los, ab] = karte.querySelectorAll("button");
+  los.onclick = () => { const t = karte.querySelector("textarea").value.trim(); if (t) kopierenUndOeffnen(t, sicherLink(a.link)); };
+  ab.onclick = () => karte.remove();
+}
+
+function zeigePRs() {
+  const liste = stand.prs?.liste || [];
+  let h = `<div class="hinweis">Übernehmen machst du in der GitHub-App: Knopf tippen, dort „Merge“. Dafür liegt kein Schlüssel auf dem Handy. Stand ${esc(vor(stand.prs?._stand))}.</div>`;
+  if (!liste.length) h += `<div class="leer">Keine offenen Änderungen.</div>`;
+  for (const p of liste) {
+    const ch = { gruen: ["s-arbeitet", "Prüfungen grün"], rot: ["s-rot", "Prüfung rot"], laeuft: ["s-wartet", "Prüfung läuft"] }[p.pruefungen] || ["s-fertig", "keine Prüfung"];
+    const url = sicherLink(p.url), thread = sicherLink(p.thread_link);
+    h += `<div class="karte">
+      <div class="zeile"><div style="flex:1;min-width:0"><div class="klein">${esc(p.repo)} #${esc(p.nummer)}${p.projekt ? " · " + esc(p.projekt) : ""}</div>
+        <div class="name" style="margin-top:2px">${esc(p.titel)}</div></div>
+        ${p.entwurf ? `<span class="chip s-fertig">Entwurf</span>` : `<span class="chip ${ch[0]}">${ch[1]}</span>`}</div>
+      <div class="klein pr-zahl" style="margin-top:6px">${esc(p.dateien ?? "?")} Dateien · <span class="plus">+${esc(p.plus ?? 0)}</span> <span class="minus">−${esc(p.minus ?? 0)}</span>${p.konflikt ? ` · <span class="minus">Konflikt</span>` : ""} · ${vor(p.zeit)}</div>
+      <div class="knoepfe">
+        ${url ? `<a class="knopf haupt" href="${esc(url)}">${p.entwurf ? "Ansehen" : "In GitHub übernehmen"}</a>` : ""}
+        ${url ? `<a class="knopf" href="${esc(url)}/files">Änderung ansehen</a>` : ""}
+        ${thread ? `<a class="knopf" href="${esc(thread)}">Zum Thread</a>` : ""}
+      </div></div>`;
+  }
+  $("#inhalt").innerHTML = h;
+}
+
+function punktListe(titel, eintraege, mitSitzung) {
+  if (!eintraege?.length) return "";
+  return `<h2>${esc(titel)}</h2>` + eintraege.map((e, i) => {
+    const link = sicherLink(e.link);
+    return `<div class="karte"><div>${esc(e.text)}</div>${e.fuer ? `<div class="klein" style="margin-top:4px">${esc(e.fuer)}</div>` : ""}
+      <div class="knoepfe">${link ? `<a class="knopf" href="${esc(link)}">Hinspringen</a>` : ""}
+      ${mitSitzung ? `<a class="knopf haupt" href="${esc(neueSitzung(e.text, e.repo))}">Als neue Sitzung starten</a>` : ""}</div></div>`;
+  }).join("");
+}
+
+function zeigeBesprechung() {
+  const b = stand.besprechung || {};
+  let h = `<div class="hinweis">Letzte Besprechung ${esc(vor(b._stand))}. Eine neue Besprechung mit KI braucht den PC. Ohne PC: Entwurf als neue Cloud-Sitzung starten oder im Projektchat der Claude-App besprechen.</div>`;
+  h += punktListe("Wartet auf dich", b.wartet) + punktListe("Vielleicht vergessen", b.vergessen) + punktListe("Liegt herum", b.herum)
+     + punktListe("Veraltet oder doppelt", b.veraltet) + punktListe("Masterprompt-Entwürfe", b.entwuerfe, true);
+  const projekte = (stand.projekte?.liste || []).filter(p => sicherLink(p.link));
+  if (projekte.length) h += `<h2>Projektchat öffnen</h2><div class="knoepfe">${projekte.map(p => `<a class="knopf" href="${esc(sicherLink(p.link))}">${esc(p.name)}</a>`).join("")}</div>`;
+  if (!b.wartet && !b.entwuerfe && !projekte.length) h += `<div class="leer">Noch keine Besprechung gespiegelt.</div>`;
+  $("#inhalt").innerHTML = h;
+}
+
+function tsd(n) { n = Number(n) || 0; return n >= 1e6 ? (n / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " Mio" : n >= 1e3 ? Math.round(n / 1e3).toLocaleString("de-DE") + " Tsd" : String(n); }
+function zeigeZahlen() {
+  const z = stand.zahlen || {};
+  let h = `<div class="hinweis">Zahlen kommen aus den Protokollen auf dem PC. Stand ${esc(vor(z._stand))}${pcAn ? "" : ", ohne PC nicht frischer"}.</div>`;
+  if (z.heute) h += `<h2>Heute neu verbraucht</h2><div class="zahlen">
+    <div class="karte"><div class="klein">Claude</div><div class="gross">${tsd(z.heute.claude)}</div></div>
+    <div class="karte"><div class="klein">Codex</div><div class="gross">${tsd(z.heute.codex)}</div></div></div>`;
+  if (z.tage?.length) {
+    const max = Math.max(1, ...z.tage.map(t => (t.claude || 0) + (t.codex || 0)));
+    h += `<h2>Letzte Tage</h2><div class="karte"><div class="saeulen">${z.tage.slice(-7).map(t => `<div><span style="height:${Math.round(((t.claude || 0) + (t.codex || 0)) / max * 100)}%"></span><small>${esc(t.tag)}</small></div>`).join("")}</div></div>`;
+  }
+  if (z.grenzen?.length) h += `<h2>Grenzen</h2>` + z.grenzen.map(g => `<div class="karte"><div class="zeile"><div style="flex:1">${esc(g.name)}</div><b>${esc(g.prozent)} %</b></div>
+    <div class="balken"><i style="width:${Math.min(100, Number(g.prozent) || 0)}%;background:${(Number(g.prozent) || 0) >= 85 ? "var(--rot)" : (Number(g.prozent) || 0) >= 60 ? "var(--gelb)" : "var(--gruen)"}"></i></div>
+    ${g.neu_ab ? `<div class="klein" style="margin-top:6px">frei ab ${esc(g.neu_ab)}</div>` : ""}</div>`).join("");
+  if (!z.heute && !z.grenzen) h += `<div class="leer">Noch keine Zahlen gespiegelt.</div>`;
+  $("#inhalt").innerHTML = h;
+}
+
+async function zeigeAuftrag() {
+  let h = `<h2>Neu</h2><div class="karte">
+    <textarea id="auftext" maxlength="2000" placeholder="Was soll erledigt werden?"></textarea>
+    <label class="wahl"><input type="radio" name="art" value="cloud" checked><div><b>Jetzt in der Cloud starten</b><div class="klein">Öffnet eine neue Sitzung in der Claude-App. Läuft sofort, auch ohne PC. Gut für Code auf GitHub und Recherche.</div></div></label>
+    <label class="wahl"><input type="radio" name="art" value="aufgabe"><div><b>Aufgabe für den PC</b><div class="klein">Landet beim nächsten PC-Start als „Claude: …“ in den offenen Punkten. Für Rendern, lokale KI, Dateien.</div></div></label>
+    <label class="wahl"><input type="radio" name="art" value="inbox"><div><b>An alle Threads</b><div class="klein">Landet beim nächsten PC-Start in deinen Antworten im Gehirn, jeder Thread liest das beim Start.</div></div></label>
+    <div class="knoepfe"><button class="knopf haupt" id="auflos">Abschicken</button></div></div>
+    <h2>Wartet auf den PC</h2><div id="aufliste"><div class="leer">Lade …</div></div>`;
+  $("#inhalt").innerHTML = h;
+  $("#auflos").onclick = async () => {
+    const text = $("#auftext").value.trim(), art = document.querySelector("input[name=art]:checked").value;
+    if (text.length < 3) return toast("Bitte erst etwas schreiben.");
+    if (art === "cloud") return void (location.href = neueSitzung(text));
+    const { data: s } = await sb.auth.getSession();
+    $("#auflos").disabled = true;
+    const { error } = await sb.from("haus_auftraege").insert({ art, text, von: s.session.user.id });
+    $("#auflos").disabled = false;
+    if (error) return toast("Nicht gespeichert: " + error.message);
+    $("#auftext").value = ""; toast(pcAn ? "Gespeichert, der PC holt es gleich ab." : "Gespeichert, kommt beim nächsten PC-Start dran.");
+    auftraegeListe();
+  };
+  auftraegeListe();
+}
+async function auftraegeListe() {
+  const { data, error } = await sb.from("haus_auftraege").select("id,art,text,erstellt,erledigt,ergebnis").order("id", { ascending: false }).limit(30);
+  const ziel = $("#aufliste"); if (!ziel) return;
+  if (error) return void (ziel.innerHTML = `<div class="leer">${esc(error.message)}</div>`);
+  if (!data.length) return void (ziel.innerHTML = `<div class="leer">Nichts in der Warteschlange.</div>`);
+  ziel.innerHTML = data.map(a => `<div class="karte"><div class="zeile"><div style="flex:1" class="klein">${a.art === "inbox" ? "An alle" : "Aufgabe für den PC"} · ${esc(uhr(a.erstellt))}</div>
+      <span class="chip ${a.erledigt ? (a.ergebnis && a.ergebnis.startsWith("Fehler") ? "s-rot" : "s-arbeitet") : "s-wartet"}">${a.erledigt ? (a.ergebnis && a.ergebnis.startsWith("Fehler") ? "Fehler" : "erledigt") : "wartet auf PC"}</span></div>
+      <div class="titel">${esc(a.text)}</div>${a.ergebnis ? `<div class="klein">${esc(a.ergebnis)}</div>` : ""}
+      ${a.erledigt ? "" : `<div class="knoepfe"><button class="knopf" data-weg="${a.id}">Zurückziehen</button></div>`}</div>`).join("");
+  ziel.querySelectorAll("[data-weg]").forEach(b => b.onclick = async () => {
+    const { data: weg, error: e } = await sb.from("haus_auftraege").delete().eq("id", b.dataset.weg).is("erledigt", null).select("id");
+    toast(e ? "Ging nicht: " + e.message : weg?.length ? "Zurückgezogen." : "Zu spät, der PC hat es schon erledigt."); auftraegeListe();
+  });
+}
+
+start();
+</script>
+</body>
+</html>
