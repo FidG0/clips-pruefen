@@ -19,7 +19,7 @@ header { position: sticky; top: 0; z-index: 5; padding: calc(10px + env(safe-are
 .kopf { display: flex; align-items: center; gap: 10px; }
 .kopf h1 { font-size: 19px; margin: 0; letter-spacing: .2px; flex: 1; }
 .kopf h1 b { color: var(--akzent); }
-.knopf-klein { background: none; border: 1px solid var(--linie); color: var(--leise); border-radius: 10px; padding: 6px 10px; font: inherit; font-size: 13px; }
+.knopf-klein { min-height: 40px; background: none; border: 1px solid var(--linie); color: var(--leise); border-radius: 10px; padding: 6px 10px; font: inherit; font-size: 13px; }
 #pc { margin-top: 8px; border-radius: 12px; padding: 9px 12px; font-size: 14px; display: flex; gap: 8px; align-items: center; }
 #pc.an { background: rgba(94,224,160,.12); border: 1px solid rgba(94,224,160,.35); }
 #pc.aus { background: rgba(255,209,102,.10); border: 1px solid rgba(255,209,102,.35); }
@@ -52,7 +52,7 @@ h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.2px; color: v
 .s-fertig, .s-pause { color: var(--leise); background: rgba(156,152,196,.12); }
 .s-rot { color: var(--rot); background: rgba(255,107,129,.12); }
 .knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.knopf { appearance: none; border: 1px solid var(--linie); background: #241f48; color: var(--text); border-radius: 11px; padding: 8px 12px; font: inherit; font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.knopf { min-height: 44px; appearance: none; border: 1px solid var(--linie); background: #241f48; color: var(--text); border-radius: 11px; padding: 8px 12px; font: inherit; font-size: 14px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
 .knopf.haupt { background: linear-gradient(180deg, #b9a8ff, #8f78ff); color: #140f2e; border: 0; font-weight: 650; }
 .knopf:disabled { opacity: .5; }
 .leer { text-align: center; color: var(--leise); padding: 26px 10px; font-size: 14px; }
@@ -133,7 +133,7 @@ function vor(iso) {
   if (min < 1) return "gerade eben"; if (min < 60) return `vor ${min} Min`;
   if (min < 48 * 60) return `vor ${Math.round(min / 60)} Std`; return `vor ${Math.round(min / 1440)} Tagen`;
 }
-function uhr(iso) { return iso ? new Date(iso).toLocaleString("de-DE", { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "?"; }
+function uhr(iso) { return iso ? new Date(iso).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "?"; }
 function farbe(t) { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return FARBEN[h % FARBEN.length]; }
 function neueSitzung(text, repo) {
   const p = new URLSearchParams(); if (text) p.set("q", text); if (repo) p.set("repo", repo);
@@ -157,6 +157,7 @@ $("#login").onsubmit = async e => {
 };
 $("#abmelden").onclick = async () => { await sb.auth.signOut(); stand = {}; $("#inhalt").innerHTML = ""; start(); };
 $("#neu").onclick = () => laden();
+sb.auth.onAuthStateChange((ereignis) => { if (ereignis === "SIGNED_OUT") { stand = {}; $("#inhalt").innerHTML = ""; start(); } });
 document.querySelectorAll("nav.unten [data-ansicht]").forEach(b => b.onclick = () => {
   ansicht = b.dataset.ansicht; document.querySelectorAll("nav.unten [data-ansicht]").forEach(x => x.classList.toggle("an", x === b));
   window.scrollTo(0, 0); zeige();
@@ -167,8 +168,9 @@ async function laden() {
   const [s, info] = await Promise.all([
     sb.from("haus_stand").select("teil,daten,stand"),
     sb.from("info").select("wert").eq("schluessel", "pc").maybeSingle()]);
+  if (s.error && /JWT|auth/i.test(s.error.message)) { await sb.auth.signOut(); return start(); }
   if (s.error) { $("#inhalt").innerHTML = `<div class="leer">Stand nicht lesbar: ${esc(s.error.message)}</div>`; return; }
-  stand = {}; for (const z of s.data || []) stand[z.teil] = { ...z.daten, _stand: z.stand };
+  stand = {}; for (const z of s.data || []) if (z.teil !== "puls") stand[z.teil] = { ...z.daten, _stand: z.stand };
   // PC gilt als an, wenn der Haus-Abgleich oder der Clips-Abgleich vor höchstens 3 Minuten lief.
   const zeiten = (s.data || []).map(z => new Date(z.stand).getTime());
   const clips = info.data?.wert?.letzter_abgleich ? info.data.wert.letzter_abgleich * 1000 : 0;
@@ -325,7 +327,7 @@ async function auftraegeListe() {
   ziel.innerHTML = data.map(a => `<div class="karte"><div class="zeile"><div style="flex:1" class="klein">${a.art === "inbox" ? "An alle" : "Aufgabe für den PC"} · ${esc(uhr(a.erstellt))}</div>
       <span class="chip ${a.erledigt ? (a.ergebnis && a.ergebnis.startsWith("Fehler") ? "s-rot" : "s-arbeitet") : "s-wartet"}">${a.erledigt ? (a.ergebnis && a.ergebnis.startsWith("Fehler") ? "Fehler" : "erledigt") : "wartet auf PC"}</span></div>
       <div class="titel">${esc(a.text)}</div>${a.ergebnis ? `<div class="klein">${esc(a.ergebnis)}</div>` : ""}
-      ${a.erledigt ? "" : `<div class="knoepfe"><button class="knopf" data-weg="${a.id}">Zurückziehen</button></div>`}</div>`).join("");
+      ${a.erledigt ? "" : `<div class="knoepfe"><button class="knopf" data-weg="${esc(a.id)}">Zurückziehen</button></div>`}</div>`).join("");
   ziel.querySelectorAll("[data-weg]").forEach(b => b.onclick = async () => {
     const { data: weg, error: e } = await sb.from("haus_auftraege").delete().eq("id", b.dataset.weg).is("erledigt", null).select("id");
     toast(e ? "Ging nicht: " + e.message : weg?.length ? "Zurückgezogen." : "Zu spät, der PC hat es schon erledigt."); auftraegeListe();

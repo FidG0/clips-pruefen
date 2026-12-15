@@ -4,7 +4,7 @@
 
 -- 1. Der letzte Stand des Hauses: eine Zeile je Teil (agenten, prs, besprechung, zahlen), Inhalt als JSON.
 create table if not exists public.haus_stand (
-  teil text primary key check (teil in ('agenten', 'prs', 'besprechung', 'zahlen', 'projekte')),
+  teil text primary key check (teil in ('agenten', 'prs', 'besprechung', 'zahlen', 'projekte', 'puls'))   -- puls = Herzschlag jede Minute,
   daten jsonb not null default '{}'::jsonb,
   stand timestamptz not null default now()
 );
@@ -33,7 +33,9 @@ create policy "haus_auftraege lesen" on public.haus_auftraege for select to auth
 
 drop policy if exists "haus_auftraege anlegen" on public.haus_auftraege;
 create policy "haus_auftraege anlegen" on public.haus_auftraege for insert to authenticated
-  with check (public.ist_erlaubt() and erledigt is null and ergebnis is null and von = auth.uid());
+  with check (public.ist_erlaubt() and erledigt is null and ergebnis is null and von = auth.uid()
+    and erstellt > now() - interval '5 minutes'
+    and (select count(*) from public.haus_auftraege o where o.erledigt is null) < 50);   -- Flutbremse
 
 -- Zurückziehen, solange der PC ihn noch nicht abgearbeitet hat.
 drop policy if exists "haus_auftraege offene loeschen" on public.haus_auftraege;
