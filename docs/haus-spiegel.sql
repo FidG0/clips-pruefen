@@ -4,7 +4,7 @@
 
 -- 1. Der letzte Stand des Hauses: eine Zeile je Teil (agenten, prs, besprechung, zahlen), Inhalt als JSON.
 create table if not exists public.haus_stand (
-  teil text primary key check (teil in ('agenten', 'prs', 'besprechung', 'zahlen', 'projekte', 'puls'))   -- puls = Herzschlag jede Minute,
+  teil text primary key check (teil in ('agenten', 'prs', 'besprechung', 'zahlen', 'projekte', 'puls')),   -- puls = Herzschlag jede Minute
   daten jsonb not null default '{}'::jsonb,
   stand timestamptz not null default now()
 );

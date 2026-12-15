@@ -179,6 +179,7 @@ async function laden() {
   const pc = $("#pc"); pc.className = pcAn ? "an" : "aus";
   $("#pctext").innerHTML = !letzter ? "Noch kein Stand vom PC da."
     : pcAn ? "PC an, Stand ist aktuell." : `PC aus. Das ist der Stand von ${esc(uhr(new Date(letzter).toISOString()))} (${vor(new Date(letzter).toISOString())}).`;
+  pc.querySelector("a")?.remove();
   if (pcAn) $("#pctext").insertAdjacentHTML("afterend", `<a href="${PC_LIVE}">Live-Haus öffnen</a>`);
   const wartende = (stand.agenten?.liste || []).filter(a => a.status === "wartet").length;
   const zA = $("#z-agenten"); zA.hidden = !wartende; zA.textContent = wartende;
