@@ -1886,6 +1886,7 @@ function schleife() {
   if (introT < 1) { introT = Math.min(1, introT + dt / 2.2); const e = 1 - Math.pow(1 - introT, 3); kamera.zoom = lerp(zielZoom * 0.7, zielZoom, e); kamera.updateProjectionMatrix(); }
   feinschliff.uniforms.zeit.value = t % 10;
   steuer.update(dt); composer.render(); css.render(szene, kamera);
+  if (window.__handy) for (const f of figuren.values()) { /* Handy: Sprechblasen nie über den Rand schneiden */ const b = f.blase; if (!f.blaseObj.visible || !b.isConnected) continue; b.style.translate = ''; const r = b.getBoundingClientRect(); const dx = Math.max(8 - r.left, 0) + Math.min(innerWidth - 8 - r.right, 0); if (dx) b.style.translate = dx + 'px 0'; }
   if (++entwirrTakt % 8 === 0) entwirren();
   qualitaetsWache();
   requestAnimationFrame(schleife);
