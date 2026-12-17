@@ -1497,31 +1497,33 @@ function zeigeProtokoll() {
   const stufe = meeting ? (!meeting.fertig ? 0 : !protokoll ? 1 : Object.keys(abgeholtAlle).length ? 3 : 2) : Object.keys(abgeholtAlle).length ? 4 : Object.keys(fertigePrompts).length ? 3 : 2;
   const sch = el('div', 'schritte');
   ['Berichte', 'Prüfen', 'Masterprompts', 'Verteilen'].forEach((n, i) => sch.append(el('span', i < stufe ? 'ok' : i === stufe ? 'an' : '', n)));
-  inhalt.append(kopf, sch, el('div', 'p-protokoll'));
+  inhalt.append(kopf); if (meeting && !meeting.fertig) inhalt.append(sch); inhalt.append(el('div', 'p-protokoll'));
   const box = el('div', 'protokoll'); inhalt.append(box);
   if (!protokoll) { box.append(el('div', 'p-unter', 'Ich gehe alle Threads, offenen Pull Requests und Offene-Punkte-Listen durch …')); panel.classList.remove('zu'); return; }
   if (protokoll.fehler) { const f = el('div', 'aus-hinweis', 'Prüfung ging schief: ' + protokoll.fehler + ' '); const w = el('button', 'knopf', 'Nochmal prüfen'); w.onclick = () => { protokoll = null; zeigeProtokoll(); protokollHolen(); }; f.append(w); box.append(f); }
   for (const q of protokoll.quellen_fehler || []) box.append(el('div', 'aus-hinweis', 'Nicht geprüft: ' + q));
+  // Besprechung v2 (17.12., Marvin: zu verwirrend): oben EINE Aussage, dann nur was dich braucht, Rest eingeklappt
   const z = protokoll.zahl || {}, pz = protokoll.punkte_zahl || {};
-  const bil = el('div', 'bilanz');
-  for (const [zahl, txt] of [[(z.wartet || 0) + (z.pr || 0), 'warten auf dich'], [z.vergessen || 0, 'vielleicht vergessen'], [z.liegt || 0, 'liegen herum'], [(z.veraltet || 0) + (z.doppelt || 0), 'veraltet oder doppelt']]) { const k = el('div', 'bilanz-k'); k.append(el('b', null, String(zahl)), el('span', null, txt)); bil.append(k); }
-  box.append(el('h4', null, 'Zusammenfassung'), bil, el('div', 'p-unter hinweis-klein', `Geprüft: ${daten.agenten.filter(a => a.lebt).length} laufende Agenten, ${(daten.geister || []).length} Cloud-Threads, ${protokoll.prs_offen} offene Pull Requests, ${(pz.Marvin || 0) + (pz.Claude || 0) + (pz.Codex || 0)} offene Punkte im Gehirn.`));
-  const gruppen = [['Wartet auf dich', ['wartet', 'pr']], ['Hast du vielleicht vergessen', ['vergessen']], ['Liegt herum', ['liegt', 'lang']], ['Veraltet oder doppelt', ['veraltet', 'doppelt']]];
-  for (const [titel, arten] of gruppen) {
-    const liste = (protokoll.funde || []).filter(f => arten.includes(f.art)); if (!liste.length) continue;
-    box.append(el('h4', null, titel + ' (' + liste.length + ')'));
-    for (const f of liste.slice(0, 6)) {
-      const d = el('div', 'fund f-' + f.art), i = el('i', null, FUND_ZEICHEN[f.art] || '•'), t = el('div'), tt = el('div', 't', f.titel);
-      tt.append(el('span', 'wer wer-' + f.wer, f.wer)); t.append(tt, el('div', 'x', f.text));
-      if (sicherLink(f.link) || /^https:\/\/github\.com\/FidG0\//.test(f.link || '')) { const a2 = el('div', 'aktionen'); a2.style.margin = '6px 0 0'; linkKnopf(a2, 'Öffnen', f.link); t.append(a2); }
-      d.append(i, t); box.append(d);
-    }
-    if (liste.length > 6) box.append(el('div', 'p-unter hinweis-klein', '+ ' + (liste.length - 6) + ' weitere'));
+  const dran = (protokoll.funde || []).filter(f => f.art === 'wartet' || f.art === 'pr');
+  const spaeter = (protokoll.funde || []).filter(f => f.art !== 'wartet' && f.art !== 'pr');
+  const held = el('div', 'bsp-held' + (dran.length ? ' rot' : ' gruen'));
+  held.append(el('b', null, dran.length ? String(dran.length) : '✓'), el('span', null, dran.length ? (dran.length === 1 ? 'Sache braucht dich' : 'Sachen brauchen dich') : 'Nichts wartet auf dich'));
+  box.append(held);
+  const fundKarte = f => {
+    const d = el('div', 'fund f-' + f.art), i = el('i', null, FUND_ZEICHEN[f.art] || '•'), t = el('div'), tt = el('div', 't', f.titel);
+    tt.append(el('span', 'wer wer-' + f.wer, f.wer)); t.append(tt, el('div', 'x', f.text));
+    if (sicherLink(f.link) || /^https:\/\/github\.com\/FidG0\//.test(f.link || '')) { const a2 = el('div', 'aktionen'); a2.style.margin = '6px 0 0'; linkKnopf(a2, f.art === 'pr' ? 'Ansehen und übernehmen' : 'Antworten', f.link); t.append(a2); }
+    d.append(i, t); return d;
+  };
+  for (const f of dran) box.append(fundKarte(f));
+  if (spaeter.length) {
+    const d = el('details', 'bsp-spaeter'); d.append(el('summary', null, 'Später ansehen (' + spaeter.length + '): vergessen, liegt herum, veraltet'));
+    for (const f of spaeter.slice(0, 12)) d.append(fundKarte(f));
+    box.append(d);
   }
-  box.append(el('h4', null, 'Neue Masterprompts (Entwurf)'));
+  box.append(el('div', 'p-unter hinweis-klein', `Geprüft: ${daten.agenten.filter(a => a.lebt).length} Agenten, ${(daten.geister || []).length} Cloud-Threads, ${protokoll.prs_offen} Änderungen, ${(pz.Marvin || 0) + (pz.Claude || 0) + (pz.Codex || 0)} offene Punkte.`));
   const ki = protokoll.schalter && protokoll.schalter.masterprompts_ki;
-  box.append(el('div', 'p-unter hinweis-klein', ki ? 'Claude baut den Entwurf aus Verlauf und Funden, ChatGPT schärft ihn. Danach bekommt jeder Thread seinen Prompt mit einem Klick, arbeitet danach und liefert dir alles gebündelt.' : 'Schärfen ist ausgeschaltet.'));
-  box.append(el('div', 'p-unter hinweis-klein', 'Ehrlich: Abgeholt heißt, der Agent hat seine Karte im Haus geholt. Im Thread kommt der Prompt erst an, wenn du ihn mit „Kopieren und hinspringen“ dort einfügst. Ob er danach benutzt wird, sieht man erst an seiner nächsten Antwort.'));
+  if ((protokoll.entwuerfe || []).length) box.append(el('h4', null, 'Nächster Auftrag je Agent (' + protokoll.entwuerfe.length + ')'), el('div', 'p-unter hinweis-klein', 'Aufklappen, prüfen, dann „Kopieren und hinspringen“ und im Thread einfügen.'));
   for (const e of protokoll.entwuerfe || []) {
     if (fertigePrompts[e.agent] && promptFassung[e.agent] !== JSON.stringify(e.abschnitte)) { delete fertigePrompts[e.agent]; delete abgeholtAlle[e.agent]; }
     const d = el('details', 'entwurf'), sm = el('summary', null, (e.name || 'Agent') + ' · ' + e.titel); d.append(sm);
@@ -1529,9 +1531,8 @@ function zeigeProtokoll() {
     d.open = entwurfOffen.has(e.agent); d.ontoggle = () => { if (d.open) entwurfOffen.add(e.agent); else entwurfOffen.delete(e.agent); };
     const dl = el('dl'); for (const [k, v] of e.abschnitte) dl.append(el('dt', null, k), el('dd', null, glatt(v))); d.append(dl);
     const ak = el('div', 'aktionen');
-    const kp = el('button', 'knopf', 'Kopieren'); kp.onclick = async () => { try { await navigator.clipboard.writeText(e.abschnitte.map(([k, v]) => k + ': ' + glatt(v)).join('\n')); kp.textContent = 'Kopiert'; Ton.klick(); } catch {} }; ak.append(kp);
-    if (sicherLink(e.link)) linkKnopf(ak, 'Zum Thread', e.link);
-    const sch2 = el('button', 'knopf', fertigePrompts[e.agent] ? 'Neu schärfen' : 'Mit ChatGPT schärfen'); sch2.disabled = !ki; ak.append(sch2);
+    const kp = el('button', 'knopf haupt', sicherLink(e.link) ? 'Kopieren und hinspringen' : 'Kopieren'); kp.onclick = async () => { try { await navigator.clipboard.writeText(e.abschnitte.map(([k, v]) => k + ': ' + glatt(v)).join('\n')); kp.textContent = 'Kopiert'; Ton.klick(); } catch {} if (sicherLink(e.link)) window.open(e.link, '_blank', 'noopener'); }; ak.append(kp);
+    const sch2 = el('button', 'knopf', fertigePrompts[e.agent] ? 'Neu schärfen' : 'Mit ChatGPT schärfen'); sch2.disabled = !ki; if (ki) ak.append(sch2); // aus = kein toter Knopf
     const erg = el('div', 'prompt-erg');
     sch2.classList.add('knopf-schaerfen');
     // Erst zeigen, was rausgeht, dann senden (nur wenn der Server die Vorschau liefert). Übersteht das Neuzeichnen des Panels.
@@ -1559,7 +1560,7 @@ function zeigeProtokoll() {
       alle.disabled = true; alle.textContent = 'ChatGPT schreibt alle …'; for (const e of protokoll.entwuerfe) { if (fertigePrompts[e.agent]) continue; entwurfOffen.add(e.agent); if (gewaehlterRaum === 'protokoll') zeigeProtokoll(); const knopfEl = [...inhalt.querySelectorAll('.knopf-schaerfen')][protokoll.entwuerfe.indexOf(e)]; const erg = knopfEl ? knopfEl.parentElement.nextElementSibling : el('div'); await schaerfen(e, knopfEl || el('button'), erg); } if (gewaehlterRaum === 'protokoll') zeigeProtokoll(); };
     box.append(alle);
   }
-  box.append(el('h4', null, 'An alle Threads'));
+  const anBox = el('details', 'bsp-spaeter'); anBox.append(el('summary', null, 'Nachricht an alle Threads')); box.append(anBox);
   const an = el('div', 'auftrag'), ta = el('textarea'); ta.placeholder = 'Nachricht an alle, zum Beispiel: Ab heute zuerst Bild zeigen, dann einbauen …'; ta.value = entwurfText.__alle || ''; ta.oninput = () => { entwurfText.__alle = ta.value; };
   const ak2 = el('div', 'aktionen'), info = el('div', 'p-unter hinweis-klein', 'Landet in deiner Gehirn-Inbox. Jeder Thread liest sie beim Start und setzt es um.');
   const send = el('button', 'knopf haupt', 'An alle schicken');
@@ -1570,8 +1571,7 @@ function zeigeProtokoll() {
     if (r.ok) { info.textContent = 'Steht jetzt in deiner Inbox: ' + r.zeile; ta.value = entwurfText.__alle = ''; Ton.neu(); } else { info.textContent = 'Ging nicht: ' + (r.fehler || 'unbekannt'); }
     send.disabled = false;
   };
-  ak2.append(send); an.append(ta, ak2, info); box.append(an);
-  if (!(protokoll.entwuerfe || []).length) box.append(el('div', 'p-unter', 'Gerade läuft kein Thread, für den ein Masterprompt nötig ist.'));
+  ak2.append(send); an.append(ta, ak2, info); anBox.append(an);
   panel.classList.remove('zu');
 }
 // Nach den Berichten bleiben alle sitzen. Ist ein Prompt geschärft, holt sich der Agent seine Karte in der Tischmitte ab.
@@ -1779,6 +1779,11 @@ glocke.onclick = async () => {
   glockeZeigen();
   // In der App-Hülle lehnt Windows Meldungen oft ab: dann ehrlich sagen, wie die Glocke trotzdem meldet
   const h = document.getElementById('hinweis');
+  if (window.__handy) { const r = erlaubt === 'granted' && window.__spiegel ? await window.__spiegel.pushAn() : null;
+    h.textContent = erlaubt !== 'granted' ? 'Meldungen sind für die App gesperrt. In den Handy-Einstellungen unter Apps, Agenten-Haus, Benachrichtigungen erlauben.'
+      : r === 'ok' ? 'Glocke an: Wartet jemand auf dich, meldet sich dein Handy, auch wenn die App zu ist (solange der PC läuft).'
+      : 'Glocke an, aber nur solange die App offen ist: ' + (r || 'Push geht hier nicht.');
+  } else
   h.textContent = erlaubt === 'granted' ? 'Glocke an: Wartet jemand auf dich, kommt eine Windows-Meldung.'
     : 'Windows-Meldungen sind hier gesperrt. Wartet jemand auf dich, hörst du einen Ruf und oben im Fenstertitel steht die Zahl.';
   clearTimeout(glocke._weg); glocke._weg = setTimeout(() => { if (h.textContent.startsWith('Glocke') || h.textContent.startsWith('Windows')) h.textContent = ''; }, 6000);

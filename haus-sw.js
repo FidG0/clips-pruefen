@@ -1,7 +1,7 @@
 // 17.12.2026: Service Worker nur für das Agenten-Haus (Scope ./haus), damit es als eigene App installierbar ist
 // und ohne Netz die Hülle startet. Immer zuerst das Netz, Cache nur als Rückfall.
 // Supabase (andere Herkunft) und alles außer GET geht unverändert durch, Daten werden hier NIE gecacht.
-const CACHE = "agenten-haus-v8";
+const CACHE = "agenten-haus-v9";
 const SCHALE = ["haus.html", "haus/manifest.webmanifest", "haus/vendor/supabase-2.45.4.js", "haus/spiegel.js", "haus/blatt.js", "haus/handy.css",
   "haus/3d/haus.js", "haus/3d/ui.js", "haus/3d/haus.css", "haus/3d/vendor/three/build/three.module.js",
   "haus/3d/vendor/three/examples/jsm/controls/OrbitControls.js", "haus/3d/vendor/three/examples/jsm/renderers/CSS2DRenderer.js",
@@ -50,5 +50,13 @@ self.addEventListener("notificationclick", e => {
     if (!da) return self.clients.openWindow(ziel);
     da.postMessage({ art: "wartet", id: e.notification.data && e.notification.data.id });
     return da.focus();
+  }));
+});
+
+// Web Push vom PC (leer, ohne Inhalt): nur sagen, dass jemand wartet. Antippen öffnet die Liste (oben).
+self.addEventListener("push", e => {
+  e.waitUntil(self.registration.showNotification("Agenten-Haus", {
+    body: "Jemand wartet auf dich.", tag: "haus-wartet", renotify: true,
+    icon: "haus/icons/haus-192.png", badge: "haus/icons/haus-192.png", data: {}
   }));
 });
