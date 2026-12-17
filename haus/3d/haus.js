@@ -141,7 +141,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'hi
 // Wird automatisch kleiner, falls die Bildrate einbricht (siehe qualitaetsWache).
 // höchstens etwa 4K-Pixel rendern, sonst frisst das Renderziel mit Kantenglättung zu viel Grafikspeicher
 const skalaDeckel = () => Math.max(1, Math.sqrt(3840 * 2160 / Math.max(1, innerWidth * innerHeight)));
-let renderSkala = Math.min(skalaDeckel(), P.get('skala') ? Math.min(2, Math.max(0.5, +P.get('skala') || 1)) : Math.min(2, Math.max(devicePixelRatio, LEICHT ? 1 : 1.5)));
+let renderSkala = window.__handy ? Math.min(1.5, devicePixelRatio) : Math.min(skalaDeckel(), P.get('skala') ? Math.min(2, Math.max(0.5, +P.get('skala') || 1)) : Math.min(2, Math.max(devicePixelRatio, LEICHT ? 1 : 1.5)));
 renderer.setPixelRatio(renderSkala);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = SCHATTEN;
@@ -151,6 +151,9 @@ const schattenNeu = () => { renderer.shadowMap.needsUpdate = true; };
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 wurzel.appendChild(renderer.domElement);
+// Android wirft die Grafik manchmal weg (App im Hintergrund, wenig Speicher): dann sauber neu starten statt schwarz bleiben
+renderer.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); });
+renderer.domElement.addEventListener('webglcontextrestored', () => { location.reload(); });
 const css = new CSS2DRenderer();
 css.setSize(innerWidth, innerHeight);
 Object.assign(css.domElement.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
@@ -160,8 +163,9 @@ const szene = new THREE.Scene();
 const kamera = new THREE.OrthographicCamera(-1, 1, 1, -1, -300, 500);
 const steuer = new OrbitControls(kamera, renderer.domElement);
 Object.assign(steuer, { enableDamping: true, dampingFactor: 0.16, rotateSpeed: 0.9, panSpeed: 1.1, zoomSpeed: 1.6, zoomToCursor: true, minZoom: 0.55, maxZoom: 4.5, maxPolarAngle: 1.2, minPolarAngle: 0.32, screenSpacePanning: true });
+if (window.__handy) Object.assign(steuer, { rotateSpeed: 0.75, panSpeed: 0.9, zoomSpeed: 1.2 }); // Handy: ruhiger unter dem Finger
 // Dämpfung je Sekunde statt je Bild: fühlt sich bei 30 und bei 120 Bildern gleich an
-const DAEMPF_60 = 0.16;
+const DAEMPF_60 = window.__handy ? 0.07 : 0.16; // Handy: Insel gleitet nach dem Wischen sanft aus statt hart zu stoppen
 let fH = 40; const nah = z => kamera.zoom * 40 / fH > z;
 function kameraSetzen() {
   const a = innerWidth / innerHeight, h = Math.max(38, 64 / a); fH = h;
@@ -197,7 +201,7 @@ const feinschliff = new ShaderPass({
     }`
 });
 composer.addPass(feinschliff);
-function groesse() { renderSkala = Math.min(renderSkala, skalaDeckel()); renderer.setPixelRatio(renderSkala); composer.setPixelRatio(renderSkala); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); bloom.resolution.set(innerWidth / 2, innerHeight / 2); css.setSize(innerWidth, innerHeight); kameraSetzen(); }
+function groesse() { renderSkala = Math.min(renderSkala, skalaDeckel()); renderer.setPixelRatio(renderSkala); composer.setPixelRatio(renderSkala); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); bloom.resolution.set(innerWidth / 2, innerHeight / 2); css.setSize(innerWidth, innerHeight); kameraSetzen(); /* sofort neu zeichnen: setSize leert die Leinwand, sonst blitzt ein schwarzes Bild auf */ try { composer.render(); } catch {} }
 // Qualitäts-Wache: bricht die Bildrate dauerhaft ein, Render-Skala schrittweise senken (nie unter Bildschirm-Auflösung)
 const qualitaet = { bilder: 0, start: performance.now(), langsam: 0 };
 function qualitaetsWache() {
@@ -205,10 +209,11 @@ function qualitaetsWache() {
   const dauer = performance.now() - qualitaet.start;
   if (dauer < 2000) return;
   const fps = qualitaet.bilder * 1000 / dauer; qualitaet.bilder = 0; qualitaet.start = performance.now();
-  if (!document.hasFocus() || document.hidden) return;
+  if (!document.hasFocus() || document.hidden || (window.__handy && document.body.classList.contains('blatt-offen'))) return; // gedrosselt gilt nicht als langsam
   qualitaet.langsam = fps < 50 ? qualitaet.langsam + 1 : 0;
-  const unten = 1;
-  if (qualitaet.langsam >= 2 && renderSkala > unten) { renderSkala = Math.max(unten, +(renderSkala - 0.25).toFixed(2)); qualitaet.langsam = 0; groesse(); console.log('Render-Skala', renderSkala); }
+  const unten = window.__handy ? 1.25 : 1; // Handy: nur einmal runter, sonst flackert es bei jedem Schritt
+  if (window.__handy && qualitaet.schonGesenkt) return;
+  if (qualitaet.langsam >= 2 && renderSkala > unten) { renderSkala = Math.max(unten, +(renderSkala - 0.25).toFixed(2)); qualitaet.langsam = 0; qualitaet.schonGesenkt = true; groesse(); console.log('Render-Skala', renderSkala); }
 }
 addEventListener('resize', groesse);
 let letzteGroesse = innerWidth + 'x' + innerHeight;
@@ -962,14 +967,14 @@ const Ton = {
     if (this.ctx) return;
     try { this.ctx = new AudioContext(); } catch { return; }
     const c = this.ctx;
-    this.master = c.createGain(); this.master.gain.value = this.an ? 1.0 : 0; this.master.connect(c.destination);
+    this.voll = window.__handy ? 2.2 : 1.0; /* Handy-Lautsprecher sind leise: lauter, ein Begrenzer verhindert Kratzen */ this.master = c.createGain(); this.master.gain.value = this.an ? this.voll : 0; if (window.__handy) { const k = c.createDynamicsCompressor(); k.threshold.value = -10; k.knee.value = 6; k.ratio.value = 8; k.attack.value = 0.003; k.release.value = 0.2; this.master.connect(k); k.connect(c.destination); } else this.master.connect(c.destination);
     const buf = c.createBuffer(1, c.sampleRate * 3, c.sampleRate), d = buf.getChannelData(0); let z = 0;
     for (let i = 0; i < d.length; i++) { z = (z + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = z * 3.5; }
     const n = c.createBufferSource(); n.buffer = buf; n.loop = true; const ng = c.createGain(); ng.gain.value = 0.025; n.connect(ng); ng.connect(this.master); n.start();
     Lofi.start(c, this.master);
     this.rauschBuf = c.createBuffer(1, c.sampleRate * 0.05, c.sampleRate); const r = this.rauschBuf.getChannelData(0); for (let i = 0; i < r.length; i++) r[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / r.length, 3);
   },
-  schalten(an) { this.an = an; localStorage.setItem('haus_ton', an ? '1' : '0'); this.start(); if (this.ctx) { this.ctx.resume(); this.master.gain.setTargetAtTime(an ? 1.0 : 0, this.ctx.currentTime, 0.2); } },
+  schalten(an) { this.an = an; localStorage.setItem('haus_ton', an ? '1' : '0'); this.start(); if (this.ctx) { this.ctx.resume(); this.master.gain.setTargetAtTime(an ? (this.voll || 1.0) : 0, this.ctx.currentTime, 0.2); } },
   bereit() { return this.ctx && this.an && this.ctx.state === 'running'; },
   tipp(vol = 0.05) {
     if (!this.bereit()) return; const c = this.ctx, s = c.createBufferSource(); s.buffer = this.rauschBuf; s.playbackRate.value = 0.8 + Math.random() * 0.6;
@@ -1395,7 +1400,7 @@ function zeigeGeister(key) {
     const anzahl = g.prs.length > 1 ? ' (' + g.prs.length + ' Änderungen, ' + g.prs.filter(p => p.zustand === 'merged').length + ' übernommen)' : '';
     z.append(kopfZ, el('div', 'p-titel klein', g.titel), el('div', 'p-unter', (bringt && bringt !== g.titel ? 'Was es bringt: ' + bringt + ', ' : '') + (pr.repo ? 'im Projekt ' + pr.repo : '') + anzahl));
     const box = el('div', 'aktionen'); if (sicherLink(g.link)) linkKnopf(box, 'Zum Thread', g.link, true);
-    if (/^https:\/\/github\.com\/FidG0\//.test(pr.url || '')) linkKnopf(box, 'Änderung ansehen', pr.url);
+    if (/^https:\/\/github\.com\/FidG0\//.test(pr.url || '') && !(window.__handy && op && !op.entwurf)) linkKnopf(box, op && op.entwurf ? 'Entwurf ansehen' : 'Änderung ansehen', pr.url); // Handy: offene Änderung hat schon „In GitHub übernehmen“, kein zweiter Knopf aufs selbe Ziel
     if (op && !op.entwurf && /^https:\/\/github\.com\/FidG0\/[^/]+\/pull\/\d+$/.test(op.url || '')) ui().prKnopf?.(box, z, op.url);
     z.append(box); inhalt.append(z);
   }
