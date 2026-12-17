@@ -1232,7 +1232,7 @@ function zaehlerZeigen() {
   if (w > letzteWarteZahl) {
     Ton.ruf();
     const a = daten.agenten.find(x => x.zustand === 'braucht_dich');
-    if (a && 'Notification' in window && Notification.permission === 'granted' && document.hidden) { try { new Notification('Agenten-Haus', { body: (a.name || 'Ein Agent') + ' braucht dich: ' + a.titel, tag: 'haus-' + a.id }); } catch {} }
+    if (a && 'Notification' in window && Notification.permission === 'granted' && document.hidden) { const titel = 'Agenten-Haus', opt = { body: (a.name || 'Ein Agent') + ' braucht dich: ' + a.titel, tag: 'haus-' + a.id, icon: 'haus/icons/haus-192.png', data: { id: a.id } }; /* Handy: Android kennt nur Meldungen über den Service Worker */ navigator.serviceWorker && navigator.serviceWorker.controller ? navigator.serviceWorker.ready.then(r => r.showNotification(titel, opt)).catch(() => {}) : (() => { try { new Notification(titel, opt); } catch {} })(); }
   }
   letzteWarteZahl = w;
   document.title = w ? '(' + w + ') Agenten-Haus' : 'Agenten-Haus';
