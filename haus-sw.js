@@ -1,7 +1,7 @@
 // 17.12.2026: Service Worker nur für das Agenten-Haus (Scope ./haus), damit es als eigene App installierbar ist
 // und ohne Netz die Hülle startet. Immer zuerst das Netz, Cache nur als Rückfall.
 // Supabase (andere Herkunft) und alles außer GET geht unverändert durch, Daten werden hier NIE gecacht.
-const CACHE = "agenten-haus-v5";
+const CACHE = "agenten-haus-v6";
 const SCHALE = ["haus.html", "haus/manifest.webmanifest", "haus/vendor/supabase-2.45.4.js", "haus/spiegel.js", "haus/blatt.js", "haus/handy.css",
   "haus/3d/haus.js", "haus/3d/ui.js", "haus/3d/haus.css", "haus/3d/vendor/three/build/three.module.js",
   "haus/3d/vendor/three/examples/jsm/controls/OrbitControls.js", "haus/3d/vendor/three/examples/jsm/renderers/CSS2DRenderer.js",
@@ -14,7 +14,9 @@ const SCHALE = ["haus.html", "haus/manifest.webmanifest", "haus/vendor/supabase-
   "haus/icons/haus-192.png", "haus/icons/haus-512.png", "haus/icons/haus-maskable-192.png", "haus/icons/haus-180.png"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SCHALE.map(u => new Request(u, { cache: "reload" })))).catch(f => console.warn("Haus-Hülle nicht vorgeladen", f)));
+  // Jede Datei einzeln: ein fehlendes Teil darf nicht den ganzen Offline-Vorrat kippen
+  e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(SCHALE.map(u => c.add(new Request(u, { cache: "reload" })))))
+    .then(r => r.forEach((x, i) => x.status === "rejected" && console.warn("Haus-Hülle: nicht vorgeladen", SCHALE[i]))));
   self.skipWaiting();
 });
 
@@ -44,7 +46,9 @@ self.addEventListener("notificationclick", e => {
   e.notification.close();
   const ziel = new URL("haus.html?ansicht=agenten&filter=wartet", self.registration.scope.replace(/haus$/, "")).href;
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(l => {
-    const da = l.find(c => c.url.includes("haus.html"));
-    return da ? da.focus() : self.clients.openWindow(ziel);
+    const da = l.find(c => new URL(c.url).pathname.endsWith("/haus.html"));
+    if (!da) return self.clients.openWindow(ziel);
+    da.postMessage({ art: "wartet", id: e.notification.data && e.notification.data.id });
+    return da.focus();
   }));
 });

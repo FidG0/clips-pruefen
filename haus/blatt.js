@@ -71,7 +71,7 @@ function zeigeAgenten() {
 function antwortFenster(a) {
   if (!a) return;
   const karte = document.createElement("div");
-  karte.className = "glas karte erscheinen"; karte.innerHTML = `<div class="name">Antwort an ${esc(a.name)}</div>
+  karte.className = "glas karte erscheinen antwort-box"; karte.innerHTML = `<div class="name">Antwort an ${esc(a.name)}</div>
     <div class="klein" style="margin:4px 0 8px">Der Text wird kopiert und der Thread geht in der Claude-App auf. Dort einfügen und senden.</div>
     <textarea placeholder="Was soll ${esc(a.name)} wissen?"></textarea>
     <div class="knoepfe"><button class="knopf haupt">Kopieren und hinspringen</button><button class="knopf">Abbrechen</button></div>`;
@@ -228,8 +228,14 @@ function aufStand(S) {
   const zA = $("#z-agenten"); zA.hidden = !wartende; zA.textContent = wartende;
   const offenePRs = (stand.prs?.liste || []).filter(p => !p.entwurf).length;
   const zP = $("#z-prs"); zP.hidden = !offenePRs; zP.textContent = offenePRs;
-  if (blatt.classList.contains("offen") && !(document.activeElement && /TEXTAREA|INPUT/.test(document.activeElement.tagName))) zeige();
+  // Nur neu zeichnen, wenn sich der Stand wirklich geändert hat. Im Auftrag-Reiter nie (sonst ist getippter Text weg).
+  const fp = JSON.stringify(stand) + pcAn;
+  if (fp === letzterFp) return; letzterFp = fp;
+  if (blatt.classList.contains("offen") && ansicht !== "auftrag" && !$("#inhalt .antwort-box") && !(document.activeElement && /TEXTAREA|INPUT/.test(document.activeElement.tagName))) {
+    const y = $("#inhalt").scrollTop; zeige(); $("#inhalt").scrollTop = y;
+  }
 }
+let letzterFp = "";
 SP.an(aufStand);
 
 // ---------------- Anmelden, Abmelden, Neu laden ----------------
@@ -257,3 +263,15 @@ addEventListener("appinstalled", () => { installKnoepfe().forEach(x => x.hidden 
 
 SP.start().then(() => { if (startAnsicht && ["agenten", "prs", "besprechung", "zahlen", "auftrag"].includes(startAnsicht)) { ansicht = startAnsicht; blattAuf(true); zeige(); } });
 })();
+
+// Handy im Hintergrund: Musik anhalten (spart Akku), beim Zurückkommen weiter
+document.addEventListener("visibilitychange", () => {
+  const c = window.__haus && window.__haus.Ton && window.__haus.Ton.c; if (!c) return;
+  if (document.hidden) { if (c.state === "running") { c.suspend(); c.__vonUns = true; } }
+  else if (c.__vonUns) { c.__vonUns = false; c.resume(); }
+});
+
+// Meldung angetippt, App war schon offen: direkt zur wartenden Figur
+navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", e => {
+  if (e.data && e.data.art === "wartet" && e.data.id && window.__haus) window.__haus.waehle(e.data.id);
+});

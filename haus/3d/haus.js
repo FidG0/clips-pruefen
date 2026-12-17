@@ -13,7 +13,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 const P = new URLSearchParams(location.search);
 const DEMO = P.has('demo');
 const LEICHT = P.has('leicht') || innerWidth < 760;
-const ABFRAGE_MS = 2000;
+const ABFRAGE_MS = window.__handy ? 10000 : 2000; // Handy: der Spiegel bringt höchstens jede Minute Neues
 
 // ================================================================ Zufall, Hilfen
 let saat = 11;
@@ -1264,7 +1264,7 @@ async function holen() {
     if (gewaehlt) { if (!document.activeElement || document.activeElement.tagName !== 'TEXTAREA') zeigeAgent(gewaehlt); }
     else if (gewaehlterRaum && gewaehlterRaum !== 'protokoll' && !gewaehlterRaum.startsWith('geist')) zeigeRaum(gewaehlterRaum);
     document.getElementById('hinweis').textContent = '';
-  } catch (e) { document.getElementById('hinweis').textContent = 'Keine Verbindung zum Agenten-Haus auf dem PC.'; }
+  } catch (e) { document.getElementById('hinweis').textContent = (window.__handy ? 'Noch keine Daten vom Haus-Spiegel. Zieh das Blatt hoch, dort steht der Stand.' : 'Keine Verbindung zum Agenten-Haus auf dem PC.'); }
   finally { holtGerade = false; }
 }
 
@@ -1828,7 +1828,7 @@ function entwirren() {
 // Im Hintergrund (Fenster nicht im Fokus) nur jedes dritte Bild zeichnen: schont die Grafikkarte, Roblox hat Vorrang
 let sparTakt = 0;
 function schleife() {
-  if (!document.hasFocus() && !window.__voll && (++sparTakt % 3)) { requestAnimationFrame(schleife); return; }
+  if ((!document.hasFocus() || (window.__handy && document.body.classList.contains('blatt-offen'))) && !window.__voll && (++sparTakt % 3)) /* Handy: Blatt offen = Szene halb verdeckt, nur jedes 3. Bild */ { requestAnimationFrame(schleife); return; }
   const dt = Math.min(uhr.getDelta(), 0.06), t = uhr.elapsedTime;
   for (const fn of animiert) fn(t);
   // Lauflicht in den Wand-Adern
@@ -1936,7 +1936,7 @@ holen().then(() => {
   if (P.has('offen')) { const a = daten.agenten.find(x => x.zustand === 'arbeitet' && (x.ereignisse || []).length > 3) || daten.agenten[0]; if (a) waehle(a.id); }
   if (P.has('meeting')) knopf.click();
 });
-setInterval(holen, ABFRAGE_MS);
+setInterval(() => { if (!document.hidden) holen(); }, ABFRAGE_MS);
 schleife();
 window.__haus = { panelZu, daten: () => daten, figuren, kamera, steuer, renderer, szene, Ton, waehle, zeigeGeister, zeigeRaum, drehe, startAnsicht, meetingKnopf: knopf, RAEUME, hex, meeting: () => meeting, fertigePrompts, abgeholtAlle };
 ui().start?.();

@@ -30,14 +30,19 @@
   }
 
   let laedt = null;
-  async function laden() {
-    if (laedt) return laedt;
+  async function laden(zweiterVersuch) {
+    if (laedt && !zweiterVersuch) return laedt;
     laedt = (async () => {
       try {
         const [s, i] = await Promise.all([
           sb.from("haus_stand").select("teil,daten,stand"),
           sb.from("info").select("wert").eq("schluessel", "pc").maybeSingle()]);
-        if (s.error && /JWT|auth/i.test(s.error.message)) { await abmelden(); return; }
+        if (s.error && (s.status === 401 || s.error.code === "PGRST301" || /JWT expired|invalid JWT/i.test(s.error.message))) {
+          // Erst einmal auffrischen. Klappt das nicht: abmelden, aber den gemerkten Stand fürs Offline-Lesen behalten
+          const r = zweiterVersuch ? { error: 1 } : await sb.auth.refreshSession();
+          if (r.error) { S.angemeldet = false; await sb.auth.signOut(); auswerten(); melde(); return; }
+          return laden(true);
+        }
         if (s.error) throw s.error;
         if (!(await sb.auth.getSession()).data.session) return;          // inzwischen abgemeldet
         S.zeilen = s.data || []; S.info = i.data?.wert || null; S.offline = false; S.fehler = "";
@@ -103,7 +108,8 @@
       agenten.push({
         id: a.id, name: a.name, modell: String(a.modell || "").toLowerCase(), art: a.art === "codex" ? "codex" : "claude",
         titel: a.titel || "Ohne Titel", abteilung: abt, abteilung_name: RAUM_NAMEN[abt], projekt: a.projekt,
-        zustand, lebt: zustand !== "fertig", jetzt, jetzt_zeit: a.zeit, letzte: a.zeit ? Date.parse(a.zeit) / 1000 : 0,   // PC-Haus: Sekunden seit 1970 link: a.link || "",
+        zustand, lebt: zustand !== "fertig", jetzt, jetzt_zeit: a.zeit, letzte: a.zeit ? Date.parse(a.zeit) / 1000 : 0, // PC-Haus: Sekunden seit 1970
+        link: a.link || "", link_projekt: a.link_projekt || "",
         rolle: a.leitung ? "teamleitung" : "mitarbeiter", unter_agenten: [],
         ereignisse: a.letzter_schritt ? [{ zeit: a.zeit, art: "werkzeug", werkzeug: "", text: a.letzter_schritt }] : [],
       });
