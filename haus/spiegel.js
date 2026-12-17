@@ -167,7 +167,7 @@
   addEventListener("online", () => start());
 
   // ---------- Web Push (17.12.): Abo landet in den eigenen Konto-Daten, der PC schickt eine leere Meldung ----------
-  const PUSH_KEY = "";   // öffentlicher VAPID-Schlüssel vom PC (haus_push.py), ungefährlich
+  const PUSH_KEY = "BNKYdTTiQgz6d3b60PzgRzPTRX8szEXLtVsPUTgzGi9D4MNnSmyPTDLPK14XJMKqDyHw_lDN-YVyI-Ql5mB0O-E";   // öffentlicher VAPID-Schlüssel vom PC (haus_push.py), ungefährlich
   async function pushAn() {
     try {
       if (!PUSH_KEY) return "Der Schlüssel vom PC fehlt noch.";
