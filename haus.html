@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070920">
+<meta name="color-scheme" content="dark">
 <link rel="manifest" href="haus/manifest.webmanifest">
 <link rel="icon" type="image/png" href="haus/icons/haus-192.png">
 <link rel="apple-touch-icon" href="haus/icons/haus-180.png">
@@ -24,7 +25,7 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--grund); color: var(--text); font: 15.5px/1.45 "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
-body { min-height: 100vh; padding-bottom: var(--unten); overscroll-behavior-y: none; }
+body { background: transparent; min-height: 100vh; padding-bottom: var(--unten); overscroll-behavior-y: none; }
 /* Weltraum wie unter der Insel am PC: Sterne, violetter Kristall-Schein unten, blaues Leuchten oben */
 #himmel { position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
@@ -40,11 +41,12 @@ body { min-height: 100vh; padding-bottom: var(--unten); overscroll-behavior-y: n
 #himmel::after { background-size: 410px 370px; background-position: 90px 50px; opacity: .35; animation: funkeln 6s ease-in-out infinite alternate; }
 @keyframes funkeln { to { opacity: .12; } }
 body.ruhig #himmel::before, body.ruhig #himmel::after { display: none; }
-@media (prefers-reduced-motion: reduce) { #himmel::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #himmel::after, #pc.an .punkt, .erscheinen { animation: none; } .toast { transition: none; } }
 a { color: var(--akzent); }
-.glas { background: var(--glas); border: 1px solid var(--rand); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
+.glas { background: var(--glas); border: 1px solid var(--rand);
   box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
 
+header.glas, nav.unten.glas { background: rgba(14,17,32,.62); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); }
 /* Kopfleiste wie am PC: Logo, Titel, Unterzeile, Zähler-Pillen */
 header { position: sticky; top: 0; z-index: 5; margin: 0; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; border-radius: 0 0 20px 20px; border-top: 0; }
 .kopf { display: flex; align-items: center; gap: 10px; }
@@ -52,7 +54,7 @@ header { position: sticky; top: 0; z-index: 5; margin: 0; padding: calc(10px + e
 .kopf .tt { flex: 1; min-width: 0; }
 .kopf h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: .1px; }
 .kopf .unter { font-size: 12px; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rund { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.05); border: 1px solid var(--rand2); color: var(--text); padding: 0; }
+.rund { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.05); border: 1px solid var(--rand2); color: var(--text); padding: 0; }
 .rund svg { width: 18px; height: 18px; }
 .pillen { display: flex; gap: 6px; overflow-x: auto; margin-top: 10px; scrollbar-width: none; }
 .pillen::-webkit-scrollbar, .filter::-webkit-scrollbar { display: none; }
@@ -87,7 +89,7 @@ h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 1.4px; color:
 .raute { width: 8px; height: 8px; transform: rotate(45deg); border-radius: 1.5px; background: var(--raum, var(--akzent)); box-shadow: 0 0 6px var(--raum, var(--akzent)); flex: none; display: inline-block; }
 .titel { margin: 8px 0 2px; font-size: 14.5px; font-weight: 600; }
 .schritt { font-size: 13px; color: var(--leise); margin-top: 4px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; border: 1px solid currentColor; border-color: color-mix(in srgb, currentColor 35%, transparent); }
+.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; border: 1px solid rgba(255,255,255,.14); border-color: color-mix(in srgb, currentColor 35%, transparent); }
 .chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
 .s-arbeitet { color: var(--gruen); background: rgba(62,224,143,.10); }
 .s-wartet { color: var(--rot); background: rgba(255,79,100,.12); }
@@ -96,20 +98,20 @@ h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 1.4px; color:
 .s-rot { color: var(--rot); background: rgba(255,79,100,.12); }
 .s-gelb { color: var(--gelb); background: rgba(255,194,61,.10); }
 .knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.knopf { min-height: 42px; appearance: none; border: 1px solid var(--rand2); background: rgba(255,255,255,.06); color: var(--text); border-radius: 12px; padding: 8px 13px; font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.knopf { min-height: 44px; appearance: none; border: 1px solid var(--rand2); background: rgba(255,255,255,.06); color: var(--text); border-radius: 12px; padding: 8px 13px; font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
 .knopf:active { transform: scale(.97); }
-.knopf.haupt { background: linear-gradient(135deg, #7d8cff, #9b74ff); color: #fff; border: 0; box-shadow: 0 6px 18px rgba(125,120,255,.35), inset 0 1px 0 rgba(255,255,255,.35); }
+.knopf.haupt { background: linear-gradient(135deg, #5b6bff, #7a52f0); color: #fff; border: 0; box-shadow: 0 6px 18px rgba(125,120,255,.35), inset 0 1px 0 rgba(255,255,255,.35); }
 .knopf:disabled { opacity: .5; }
 .leer { text-align: center; color: var(--leise); padding: 26px 10px; font-size: 14px; }
 .filter { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
-.filter button { flex: none; display: inline-flex; align-items: center; gap: 7px; background: rgba(14,17,32,.7); color: #d7dbe8; border: 1px solid var(--rand); border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 600; backdrop-filter: blur(10px); }
+.filter button { flex: none; display: inline-flex; align-items: center; gap: 7px; background: rgba(14,17,32,.7); color: #d7dbe8; border: 1px solid var(--rand); border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 600; min-height: 40px; }
 .filter button .zahl2 { color: var(--leise); font-weight: 600; }
 .filter button.an { background: rgba(169,155,255,.18); border-color: rgba(169,155,255,.6); color: #fff; box-shadow: 0 0 14px rgba(169,155,255,.25); }
 textarea, input, select { width: 100%; background: rgba(5,6,26,.6); color: var(--text); border: 1px solid var(--rand2); border-radius: 12px; padding: 11px 12px; font: inherit; }
 textarea:focus, input:focus { outline: none; border-color: rgba(169,155,255,.7); box-shadow: 0 0 0 3px rgba(169,155,255,.18); }
 textarea { min-height: 110px; resize: vertical; }
 label.wahl { display: flex; gap: 10px; align-items: flex-start; padding: 10px 11px; border: 1px solid var(--rand); border-radius: 12px; margin-top: 8px; background: var(--kachel); }
-label.wahl:has(input:checked) { border-color: rgba(169,155,255,.6); background: rgba(169,155,255,.10); }
+label.wahl.gewaehlt, label.wahl:has(input:checked) { border-color: rgba(169,155,255,.6); background: rgba(169,155,255,.10); }
 label.wahl input { width: auto; margin-top: 4px; accent-color: var(--akzent); }
 .balken { height: 8px; border-radius: 6px; background: rgba(255,255,255,.06); overflow: hidden; margin-top: 8px; }
 .balken i { display: block; height: 100%; border-radius: 6px; box-shadow: 0 0 10px currentColor; }
@@ -119,14 +121,14 @@ label.wahl input { width: auto; margin-top: 4px; accent-color: var(--akzent); }
 .saeulen { display: flex; align-items: flex-end; gap: 6px; height: 120px; margin-top: 4px; }
 .saeulen div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; }
 .saeulen span { width: 100%; border-radius: 7px 7px 3px 3px; background: linear-gradient(180deg, #c3b6ff, #6f5df0); min-height: 2px; box-shadow: 0 0 14px rgba(155,123,255,.35); }
-.saeulen small { font-size: 11px; color: var(--leise); }
+.saeulen small { font-size: 12px; color: var(--leise); }
 .hinweis { font-size: 13px; color: var(--leise); background: rgba(14,17,32,.55); border: 1px solid var(--rand); border-radius: 12px; padding: 10px 12px; margin: 4px 0 10px; }
 .toast { position: fixed; left: 50%; bottom: calc(var(--unten) + 10px); transform: translateX(-50%); color: var(--text); padding: 10px 16px; border-radius: 14px; font-size: 14px; z-index: 9; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; }
 .toast.zeigen { opacity: 1; }
 
 /* Unten: schwebendes Glas-Dock wie die Knopfleiste am PC */
 nav.unten { position: fixed; left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr); border-radius: 22px; padding: 6px; }
-nav.unten button { background: none; border: 0; color: var(--leise); font: inherit; font-size: 10.5px; font-weight: 600; padding: 6px 0 5px; display: flex; flex-direction: column; align-items: center; gap: 3px; position: relative; border-radius: 16px; }
+nav.unten button { background: none; border: 0; color: var(--leise); font: inherit; font-size: 11.5px; font-weight: 600; padding: 6px 0 5px; min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px; position: relative; border-radius: 16px; }
 nav.unten svg { width: 22px; height: 22px; }
 nav.unten button.an { color: #fff; background: linear-gradient(135deg, rgba(125,140,255,.35), rgba(155,116,255,.35)); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 0 18px rgba(155,116,255,.3); }
 nav.unten .zahl { position: absolute; top: 2px; left: 56%; background: var(--rot); color: #fff; font-size: 10px; font-weight: 800; border-radius: 9px; padding: 0 5px; min-width: 16px; box-shadow: 0 0 8px var(--rot); }
@@ -152,6 +154,7 @@ nav.unten .zahl { position: absolute; top: 2px; left: 56%; background: var(--rot
   <input id="pw" type="password" autocomplete="current-password" placeholder="Passwort" required>
   <button class="knopf haupt" type="submit" style="justify-content:center">Anmelden</button>
   <div id="loginfehler" class="fehler"></div>
+  <button type="button" class="knopf" id="installieren2" hidden style="justify-content:center">Als App installieren</button>
 </form>
 
 <div id="app" hidden>
@@ -177,7 +180,7 @@ nav.unten .zahl { position: absolute; top: 2px; left: 56%; background: var(--rot
   <button data-ansicht="auftrag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/></svg>Auftrag</button>
 </nav>
 </div>
-<div class="toast glas" id="toast"></div>
+<div class="toast glas" id="toast" role="status" aria-live="polite"></div>
 
 <script src="haus/vendor/supabase-2.45.4.js"></script>
 <script>
@@ -217,9 +220,13 @@ async function kopierenUndOeffnen(text, link) {
 }
 
 async function start() {
-  const { data } = await sb.auth.getSession();
-  $("#login").hidden = !!data.session; $("#app").hidden = !data.session;
-  if (data.session) laden();
+  let { data } = await sb.auth.getSession();
+  konto = data.session?.user?.id || konto || localStorage.getItem("agentenhaus-konto");
+  if (data.session) localStorage.setItem("agentenhaus-konto", konto);
+  // Offline läuft der Login-Schlüssel nach etwa einer Stunde ab. Dann trotzdem den gespeicherten Stand zeigen, nur lesen.
+  const nurLesen = !data.session && !navigator.onLine && konto && gemerkt(konto);
+  $("#login").hidden = !!data.session || !!nurLesen; $("#app").hidden = !data.session && !nurLesen;
+  if (data.session || nurLesen) laden();
 }
 $("#login").onsubmit = async e => {
   e.preventDefault();
@@ -231,15 +238,18 @@ $("#abmelden").onclick = async () => { vergessen(); await sb.auth.signOut(); sta
 $("#neu").onclick = () => laden();
 sb.auth.onAuthStateChange((ereignis) => { if (ereignis === "SIGNED_OUT") { vergessen(); stand = {}; $("#inhalt").innerHTML = ""; start(); } });
 document.querySelectorAll("nav.unten [data-ansicht]").forEach(b => b.onclick = () => {
-  ansicht = b.dataset.ansicht; document.querySelectorAll("nav.unten [data-ansicht]").forEach(x => x.classList.toggle("an", x === b));
+  ansicht = b.dataset.ansicht; document.querySelectorAll("nav.unten [data-ansicht]").forEach(x => { x.classList.toggle("an", x === b); x.toggleAttribute("aria-current", x === b); });
   window.scrollTo(0, 0); zeige();
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("#app").hidden) laden(); });
 
 // Letzter Stand bleibt nur auf diesem Handy (localStorage), damit die App auch ohne Netz etwas zeigt. Abmelden löscht ihn.
-const SPEICHER = "agentenhaus-letzter-stand";
-function merken(zeilen, info) { try { localStorage.setItem(SPEICHER, JSON.stringify({ zeilen, info, geholt: Date.now() })); } catch (e) {} }
-function vergessen() { try { localStorage.removeItem(SPEICHER); } catch (e) {} }
+const SPEICHER = "agentenhaus-stand-";   // + Konto-ID, damit ein anderes Konto nie fremden Stand sieht
+let konto = null;
+const ALT_MAX = 14 * 24 * 3600 * 1000;    // älter als 14 Tage wird nicht mehr gezeigt
+function merken(zeilen, info) { if (!konto) return; try { localStorage.setItem(SPEICHER + konto, JSON.stringify({ zeilen, info, geholt: Date.now() })); } catch (e) {} }
+function gemerkt(id) { try { const a = JSON.parse(localStorage.getItem(SPEICHER + (id || konto)) || "null"); return a && Date.now() - a.geholt < ALT_MAX ? a : null; } catch (e) { return null; } }
+function vergessen() { konto = null; try { localStorage.removeItem("agentenhaus-konto"); Object.keys(localStorage).filter(k => k.startsWith(SPEICHER)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
 
 async function laden() {
   let zeilen, info, offline = false;
@@ -249,10 +259,12 @@ async function laden() {
       sb.from("info").select("wert").eq("schluessel", "pc").maybeSingle()]);
     if (s.error && /JWT|auth/i.test(s.error.message)) { await sb.auth.signOut(); return start(); }
     if (s.error) throw s.error;
-    zeilen = s.data || []; info = i.data?.wert || null; merken(zeilen, info);
+    zeilen = s.data || []; info = i.data?.wert || null;
+    if ((await sb.auth.getSession()).data.session) merken(zeilen, info); else return;   // inzwischen abgemeldet
   } catch (fehler) {
-    const alt = (() => { try { return JSON.parse(localStorage.getItem(SPEICHER) || "null"); } catch (e) { return null; } })();
-    if (!alt) { $("#inhalt").innerHTML = `<div class="leer">Kein Netz und noch kein gespeicherter Stand. ${esc(fehler.message || "")}</div>`; return; }
+    if (navigator.onLine && !/fetch|network|Failed/i.test(fehler.message || "")) { $("#inhalt").innerHTML = `<div class="leer">Stand nicht lesbar: ${esc(fehler.message || "")}</div>`; return; }
+    const alt = gemerkt();
+    if (!alt) { $("#inhalt").innerHTML = `<div class="leer">Kein Netz und noch kein gespeicherter Stand.</div>`; return; }
     zeilen = alt.zeilen; info = alt.info; offline = true;
   }
   stand = {}; for (const z of zeilen) if (z.teil !== "puls") stand[z.teil] = { ...z.daten, _stand: z.stand };
@@ -261,7 +273,7 @@ async function laden() {
   const clips = info?.letzter_abgleich ? info.letzter_abgleich * 1000 : 0;
   const letzter = Math.max(0, clips, ...zeiten);
   pcAn = !offline && letzter && Date.now() - letzter < 3 * 60000;
-  const pc = $("#pc"); pc.className = offline ? "offline" : pcAn ? "an" : "aus";
+  const pc = $("#pc"); pc.classList.remove("an", "aus", "offline"); pc.classList.add(offline ? "offline" : pcAn ? "an" : "aus");
   const wann = letzter ? new Date(letzter).toISOString() : null;
   $("#pctext").innerHTML = offline ? `Kein Netz. Du siehst den gespeicherten Stand von ${esc(uhr(wann))}.`
     : !letzter ? "Noch kein Stand vom PC da."
@@ -296,7 +308,8 @@ function zeigeAgenten() {
   const anzahl = p => p === "alle" ? liste.length : p === "wartet" ? liste.filter(a => a.status === "wartet").length : liste.filter(a => (a.projekt || "Sonstiges") === p).length;
   const chipFarbe = p => p === "alle" ? "#a99bff" : p === "wartet" ? "#ff4f64" : raumFarbe(p);
   let h = `<div class="filter">${["alle", "wartet", ...projekte].map(p => `<button data-f="${esc(p)}" class="${p === filter ? "an" : ""}" style="--raum:${chipFarbe(p)}"><i class="raute"></i>${esc(p === "alle" ? "Alle" : p === "wartet" ? "Wartet auf dich" : p)} <span class="zahl2">${anzahl(p)}</span></button>`).join("")}</div>`;
-  if (!pcAn && liste.some(a => a.art === "pc")) h += `<div class="hinweis">PC aus: Threads, die auf dem PC laufen, machen gerade Pause. Cloud-Threads arbeiten weiter.</div>`;
+  if (!navigator.onLine) h += `<div class="hinweis">Kein Netz: alter Stand, ob der PC gerade an ist, sieht man erst wieder mit Netz.</div>`;
+  else if (!pcAn && liste.some(a => a.art === "pc")) h += `<div class="hinweis">PC aus: Threads, die auf dem PC laufen, machen gerade Pause. Cloud-Threads arbeiten weiter.</div>`;
   if (!sichtbar.length) h += `<div class="leer">${liste.length ? "Hier ist gerade niemand." : "Noch kein Stand vom PC. Er kommt beim nächsten PC-Start."}</div>`;
   for (const a of sichtbar) {
     const st = !pcAn && a.art === "pc" && a.status === "arbeitet" ? "pause" : a.status;
@@ -443,9 +456,10 @@ async function auftraegeListe() {
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("haus-sw.js", { scope: "./haus" }).catch(() => {}));
 let installHinweis = null;
 const alsApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-addEventListener("beforeinstallprompt", e => { e.preventDefault(); installHinweis = e; if (!alsApp) $("#installieren").hidden = false; });
-$("#installieren").onclick = async () => { if (!installHinweis) return; installHinweis.prompt(); await installHinweis.userChoice; installHinweis = null; $("#installieren").hidden = true; };
-addEventListener("appinstalled", () => { $("#installieren").hidden = true; toast("Installiert. Das Haus liegt jetzt auf deinem Startbildschirm."); });
+const installKnoepfe = () => ["#installieren", "#installieren2"].map(x => $(x));
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installHinweis = e; if (!alsApp) installKnoepfe().forEach(k => k.hidden = false); });
+installKnoepfe().forEach(k => k.onclick = async () => { if (!installHinweis) return; installHinweis.prompt(); await installHinweis.userChoice; installHinweis = null; installKnoepfe().forEach(x => x.hidden = true); });
+addEventListener("appinstalled", () => { installKnoepfe().forEach(x => x.hidden = true); toast("Installiert. Das Haus liegt jetzt auf deinem Startbildschirm."); });
 addEventListener("online", () => { if (!$("#app").hidden) laden(); });
 
 start();
