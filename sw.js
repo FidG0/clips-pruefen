@@ -1,7 +1,7 @@
 // 26.11.2026: Service Worker, damit Chrome/Samsung die Seite als App installiert.
 // Immer zuerst das Netz (Selbst-Update bleibt wie gehabt), Cache nur als Rückfall ohne Netz.
 // Supabase, CDN und alles außer GET geht unverändert durch.
-const CACHE = "clipwreck-v1";
+const CACHE = "clipwreck-v2";
 const SCHALE = ["./", "index.html", "lernen.js", "manifest.webmanifest", "icons/clipwreck-192.png", "icons/clipwreck-512.png"];
 
 self.addEventListener("install", e => {
@@ -10,7 +10,7 @@ self.addEventListener("install", e => {
 });
 
 self.addEventListener("activate", e => {
-  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith("clipwreck-") && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener("fetch", e => {
