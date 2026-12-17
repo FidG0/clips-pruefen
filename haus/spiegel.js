@@ -1,7 +1,7 @@
 // Agenten-Haus am Handy (17.12.2026): Brücke zwischen dem Supabase-Spiegel und dem 3D-Haus vom PC.
 // Das 3D-Haus (haus/3d) ist dieselbe Datei wie am PC und fragt /api/stand, /api/besprechung, /api/tokens usw.
 // Am Handy gibt es keinen Haus-Dienst. Diese Datei beantwortet genau diese Anfragen aus dem Spiegel,
-// den der PC jede Minute nach Supabase schreibt (Tabelle haus_stand). Ohne Login kommt nichts.
+// den der PC alle 10 Sekunden nach Supabase schreibt (nur Geändertes) (Tabelle haus_stand). Ohne Login kommt nichts.
 (() => {
   "use strict";
   const URL_ = "https://ycmecdixsdfhcspqeinw.supabase.co";
@@ -34,8 +34,16 @@
     if (laedt && !zweiterVersuch) return laedt;
     laedt = (async () => {
       try {
-        const [s, i] = await Promise.all([
-          sb.from("haus_stand").select("teil,daten,stand"),
+        // Live (17.12.): erst nur Zeitstempel holen (winzig), dann nur die Teile, die sich geändert haben
+        const kopf = await sb.from("haus_stand").select("teil,stand");
+        let s = kopf;
+        if (!kopf.error) {
+          const alt = new Map(S.zeilen.map(z => [z.teil, z])), neu = (kopf.data || []).filter(z => z.teil !== "puls" && alt.get(z.teil)?.stand !== z.stand).map(z => z.teil);
+          const voll = neu.length ? await sb.from("haus_stand").select("teil,daten,stand").in("teil", neu) : { data: [] };
+          if (voll.error) s = voll;
+          else { const frisch = new Map((voll.data || []).map(z => [z.teil, z])); s = { data: (kopf.data || []).map(z => frisch.get(z.teil) || (z.teil === "puls" ? z : { ...alt.get(z.teil), stand: alt.get(z.teil)?.stand ?? z.stand })) }; }
+        }
+        const [i] = await Promise.all([
           sb.from("info").select("wert").eq("schluessel", "pc").maybeSingle()]);
         if (s.error && (s.status === 401 || s.error.code === "PGRST301" || /JWT expired|invalid JWT/i.test(s.error.message))) {
           // Erst einmal auffrischen. Klappt das nicht: abmelden, aber den gemerkten Stand fürs Offline-Lesen behalten
@@ -154,9 +162,24 @@
   };
 
   // Spiegel alle 30 s neu holen, sofort beim Zurückkommen und wenn das Netz wiederkommt
-  setInterval(() => { if (S.angemeldet && !document.hidden) laden(); }, 30000);
+  setInterval(() => { if (S.angemeldet && !document.hidden) laden(); }, 10000);   // alle 10 s, kostet fast nichts: meist nur Zeitstempel
   document.addEventListener("visibilitychange", () => { if (!document.hidden && S.angemeldet) laden(); });
   addEventListener("online", () => start());
 
-  window.__spiegel = { S, sb, laden, start, anmelden, abmelden, an: f => S.hoerer.push(f), raumVon, RAUM_NAMEN };
+  // ---------- Web Push (17.12.): Abo landet in den eigenen Konto-Daten, der PC schickt eine leere Meldung ----------
+  const PUSH_KEY = "";   // öffentlicher VAPID-Schlüssel vom PC (haus_push.py), ungefährlich
+  async function pushAn() {
+    try {
+      if (!PUSH_KEY) return "Der Schlüssel vom PC fehlt noch.";
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) return "Dieser Browser kann kein Push.";
+      const reg = await navigator.serviceWorker.ready;
+      const roh = Uint8Array.from(atob(PUSH_KEY.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - PUSH_KEY.length % 4) % 4)), c => c.charCodeAt(0));
+      const abo = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: roh });
+      const { data } = await sb.auth.getUser();
+      const alt = (data.user?.user_metadata?.haus_push || []).filter(x => x && x.endpoint !== abo.endpoint);
+      const { error } = await sb.auth.updateUser({ data: { haus_push: [{ endpoint: abo.endpoint, seit: new Date().toISOString() }, ...alt].slice(0, 3) } });
+      return error ? "Konnte das Abo nicht speichern." : "ok";
+    } catch (e) { return "Push ging nicht (" + (e.message || e) + ")."; }
+  }
+  window.__spiegel = { pushAn, S, sb, laden, start, anmelden, abmelden, an: f => S.hoerer.push(f), raumVon, RAUM_NAMEN };
 })();
