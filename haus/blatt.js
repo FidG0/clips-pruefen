@@ -82,23 +82,27 @@ function antwortFenster(a) {
 }
 
 function zeigePRs() {
-  const liste = stand.prs?.liste || [];
-  let h = `<div class="hinweis">Übernehmen machst du in der GitHub-App: Knopf tippen, dort „Merge“. Dafür liegt kein Schlüssel auf dem Handy. Stand ${esc(vor(stand.prs?._stand))}.</div>`;
-  if (!liste.length) h += `<div class="leer">Keine offenen Änderungen.</div>`;
-  for (const p of liste) {
-    const ch = { gruen: ["s-arbeitet", "Prüfungen grün"], rot: ["s-rot", "Prüfung rot"], laeuft: ["s-wartet", "Prüfung läuft"] }[p.pruefungen] || ["s-fertig", "keine Prüfung"];
+  // Je Änderung genau eine Handlung. Fertig: übernehmen (GitHub-App, dort „Merge“). Entwurf: nur ansehen, der Thread arbeitet noch.
+  const liste = (stand.prs?.liste || []).slice().sort((a, b) => (a.entwurf - b.entwurf) || String(b.zeit).localeCompare(String(a.zeit)));
+  const fertig = liste.filter(p => !p.entwurf), entwurf = liste.filter(p => p.entwurf);
+  let h = `<div class="hinweis">„Übernehmen“ öffnet die GitHub-App, dort tippst du „Merge“. Stand ${esc(vor(stand.prs?._stand))}.</div>`;
+  if (!liste.length) h += `<div class="leer">Gerade wartet keine Änderung auf dich.</div>`;
+  const karte = p => {
     const url = sicherLink(p.url), thread = sicherLink(p.thread_link);
-    h += `<div class="glas karte">
-      <div class="zeile"><div style="flex:1;min-width:0"><div class="klein">${esc(p.repo)} #${esc(p.nummer)}${p.projekt ? " · " + esc(p.projekt) : ""}</div>
-        <div class="name" style="margin-top:2px">${esc(p.titel)}</div></div>
-        ${p.entwurf ? `<span class="chip s-fertig">Entwurf</span>` : `<span class="chip ${ch[0]}">${ch[1]}</span>`}</div>
-      <div class="klein pr-zahl" style="margin-top:6px">${esc(p.dateien ?? "?")} Dateien · <span class="plus">+${esc(p.plus ?? 0)}</span> <span class="minus">−${esc(p.minus ?? 0)}</span>${p.konflikt ? ` · <span class="minus">Konflikt</span>` : ""} · ${vor(p.zeit)}</div>
-      <div class="knoepfe">
-        ${url ? `<a class="knopf haupt" href="${esc(url)}">${p.entwurf ? "Ansehen" : "In GitHub übernehmen"}</a>` : ""}
-        ${url ? `<a class="knopf" href="${esc(url)}/files">Änderung ansehen</a>` : ""}
-        ${thread ? `<a class="knopf" href="${esc(thread)}">Zum Thread</a>` : ""}
-      </div></div>`;
-  }
+    const lage = p.entwurf ? ["s-fertig", "Thread arbeitet noch"]
+      : p.konflikt ? ["s-rot", "Konflikt, erst Thread fragen"]
+      : ({ gruen: ["s-arbeitet", "Bereit"], rot: ["s-rot", "Prüfung rot, erst Thread fragen"], laeuft: ["s-wartet", "Prüfung läuft"] }[p.pruefungen] || ["s-arbeitet", "Bereit"]);
+    const darf = !p.entwurf && !p.konflikt && p.pruefungen !== "rot";
+    const handlung = !url ? "" : darf ? `<a class="knopf haupt" href="${esc(url)}">Übernehmen</a>`
+      : thread ? `<a class="knopf haupt" href="${esc(thread)}">Thread öffnen</a>` : `<a class="knopf" href="${esc(url)}">Ansehen</a>`;
+    return `<div class="glas karte">
+      <div class="zeile"><div style="flex:1;min-width:0"><div class="name">${esc(p.titel)}</div>
+        <div class="klein" style="margin-top:2px">${esc(p.projekt || p.repo || "")} · ${vor(p.zeit)}</div></div>
+        <span class="chip ${lage[0]}">${esc(lage[1])}</span></div>
+      <div class="knoepfe">${handlung}${darf && thread ? `<a class="knopf leise" href="${esc(thread)}">Thread</a>` : ""}</div></div>`;
+  };
+  if (fertig.length) h += `<h2>Wartet auf dich</h2>` + fertig.map(karte).join("");
+  if (entwurf.length) h += `<h2>Noch in Arbeit</h2>` + entwurf.map(karte).join("");
   $("#inhalt").innerHTML = h;
 }
 
@@ -114,13 +118,15 @@ function punktListe(titel, eintraege, mitSitzung) {
 
 function zeigeBesprechung() {
   const b = stand.besprechung || {};
-  let h = `<div class="hinweis">Letzte Besprechung ${esc(vor(b._stand))}. Eine neue Besprechung mit KI braucht den PC. Ohne PC: Entwurf als neue Cloud-Sitzung starten oder im Projektchat der Claude-App besprechen.</div>`;
+  let h = `<button class="knopf haupt breit" id="bsp-start">Besprechung im Haus starten</button>
+    <div class="hinweis">Alle Agenten kommen an den Tisch und berichten. Letzte gespiegelte Besprechung ${esc(vor(b._stand))}.</div>`;
   h += punktListe("Wartet auf dich", b.wartet) + punktListe("Vielleicht vergessen", b.vergessen) + punktListe("Liegt herum", b.herum)
      + punktListe("Veraltet oder doppelt", b.veraltet) + punktListe("Masterprompt-Entwürfe", b.entwuerfe, true);
   const projekte = (stand.projekte?.liste || []).filter(p => sicherLink(p.link));
   if (projekte.length) h += `<h2>Projektchat öffnen</h2><div class="knoepfe">${projekte.map(p => `<a class="knopf" href="${esc(sicherLink(p.link))}">${esc(p.name)}</a>`).join("")}</div>`;
   if (!b.wartet && !b.entwuerfe && !projekte.length) h += `<div class="leer">Noch keine Besprechung gespiegelt.</div>`;
   $("#inhalt").innerHTML = h;
+  $("#bsp-start").onclick = () => { blattAuf(false); const k = document.getElementById("meeting"); if (k && /starten/.test(k.textContent)) k.click(); };
 }
 
 function tsd(n) { n = Number(n) || 0; return n >= 1e6 ? (n / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " Mio" : n >= 1e3 ? Math.round(n / 1e3).toLocaleString("de-DE") + " Tsd" : String(n); }
@@ -138,7 +144,9 @@ function zeigeZahlen() {
     <div class="balken"><i style="width:${Math.min(100, Number(g.prozent) || 0)}%;background:${(Number(g.prozent) || 0) >= 85 ? "var(--rot)" : (Number(g.prozent) || 0) >= 60 ? "var(--gelb)" : "var(--gruen)"}"></i></div>
     ${g.neu_ab ? `<div class="klein" style="margin-top:6px">frei ab ${esc(g.neu_ab)}</div>` : ""}</div>`).join("");
   if (!z.heute && !z.grenzen) h += `<div class="leer">Noch keine Zahlen gespiegelt.</div>`;
+  h += `<h2>Konto</h2><div class="knoepfe"><button class="knopf" id="z-neu">Stand neu holen</button><button class="knopf" id="z-ab">Abmelden</button></div>`;
   $("#inhalt").innerHTML = h;
+  $("#z-neu").onclick = () => $("#neu").click(); $("#z-ab").onclick = () => $("#abmelden").click();
 }
 
 async function zeigeAuftrag() {
@@ -246,6 +254,8 @@ $("#login").onsubmit = async e => {
 };
 $("#abmelden").onclick = () => { blattAuf(false); SP.abmelden(); };
 $("#neu").onclick = () => { SP.laden(); toast("Stand wird neu geholt."); };
+// Läuft eine Besprechung, zeigt der Kopf „Besprechung beenden“, sonst ist der Knopf am Handy im Reiter Besprechung
+{ const k = document.getElementById("meeting"); if (k) new MutationObserver(() => document.body.classList.toggle("meeting-laeuft", !/starten/.test(k.textContent))).observe(k, { childList: true, characterData: true, subtree: true }); }
 
 // ---------------- Sprünge vom App-Symbol (lange drücken): ?ansicht=auftrag oder ?filter=wartet ----------------
 const q = new URLSearchParams(location.search);
@@ -266,7 +276,7 @@ SP.start().then(() => { if (startAnsicht && ["agenten", "prs", "besprechung", "z
 
 // Handy im Hintergrund: Musik anhalten (spart Akku), beim Zurückkommen weiter
 document.addEventListener("visibilitychange", () => {
-  const c = window.__haus && window.__haus.Ton && window.__haus.Ton.c; if (!c) return;
+  const c = window.__haus && window.__haus.Ton && window.__haus.Ton.ctx; if (!c) return;
   if (document.hidden) { if (c.state === "running") { c.suspend(); c.__vonUns = true; } }
   else if (c.__vonUns) { c.__vonUns = false; c.resume(); }
 });

@@ -145,3 +145,25 @@ body:not(.angemeldet) #blatt, body:not(.angemeldet) #dock, body:not(.angemeldet)
 }
 
 @media (max-width:760px){ #kopf .rund{min-width:42px;min-height:42px} #blatt .klein{font-size:13px} }
+
+/* ===== 17.12. abends: Kopf am Handy aufgeräumt (Marvin: Knopf rechts aus dem Bild, verwirrend) ===== */
+@media (max-width:760px){
+  #kopf #uhr, #kopf #neu, #kopf #abmelden { display:none !important; }
+  body:not(.meeting-laeuft) #kopf #meeting { display:none !important; }
+  #kopf .rechts { margin-left:auto; flex-wrap:nowrap; gap:6px; }
+  #kopf { flex-wrap:wrap; }
+}
+#blatt .knopf.breit { width:100%; min-height:48px; font-size:15px; margin:2px 0 10px; }
+#blatt .knopf.leise { background:transparent; border-color:rgba(255,255,255,.14); color:#c9cde0; }
+[hidden] { display:none !important; }
+/* PC-Stil .name (Namensschild über den Figuren) nicht ins Blatt durchschlagen lassen */
+#blatt .name { all:unset; display:block; font-weight:700; font-size:15px; line-height:1.35; color:#fff; overflow-wrap:anywhere; }
+#blatt .karte .zeile { flex-wrap:wrap; row-gap:6px; }
+@media (max-width:760px){
+  /* Während der Besprechung nur „Besprechung beenden“ im Kopf, Glocke und Ton weg, damit nichts umbricht */
+  body.meeting-laeuft #kopf #glocke, body.meeting-laeuft #kopf #ton { display:none !important; }
+  /* Raumleiste unten doppelt sich mit den Schildern im Haus: am Handy weg, ruhiger */
+  #dock { display:none !important; }
+  #kamera-knoepfe { bottom: calc(var(--unten-frei) + 6px) !important; }
+}
+@media (max-width:400px){ #reiter button { font-size:10.5px; letter-spacing:-.1px; } }
