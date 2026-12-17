@@ -1,10 +1,13 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://ycmecdixsdfhcspqeinw.supabase.co wss://ycmecdixsdfhcspqeinw.supabase.co; media-src 'self' blob:; manifest-src 'self'; worker-src 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#070920">
+<meta name="theme-color" content="#090b14">
 <meta name="color-scheme" content="dark">
+<meta name="robots" content="noindex, nofollow">
+<title>Agenten-Haus</title>
 <link rel="manifest" href="haus/manifest.webmanifest">
 <link rel="icon" type="image/png" href="haus/icons/haus-192.png">
 <link rel="apple-touch-icon" href="haus/icons/haus-180.png">
@@ -12,457 +15,104 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Agenten-Haus">
-<meta name="robots" content="noindex, nofollow">
-<title>Agenten-Haus</title>
-<style>
-/* 17.12.: Look an das PC-Haus angeglichen (dunkler Weltraum, Glas-Leisten, Raumfarben, Kristall-Logo). */
-:root {
-  --grund: #05061a; --glas: rgba(14,17,32,.78); --glas2: rgba(27,33,48,.72); --kachel: rgba(30,36,54,.66);
-  --rand: rgba(255,255,255,.08); --rand2: rgba(255,255,255,.14);
-  --text: #f1f3fb; --leise: #9aa3ba; --akzent: #a99bff; --akzent2: #6f86ff;
-  --gruen: #3ee08f; --gelb: #ffc23d; --rot: #ff4f64; --blau: #5aa9ff; --tuerkis: #2fe0b5; --pink: #ff5fa2; --violett: #9b7bff; --orange: #ff8f3d; --hellblau: #7fd0ff;
-  --unten: calc(78px + env(safe-area-inset-bottom));
-}
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; background: var(--grund); color: var(--text); font: 15.5px/1.45 "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
-body { background: transparent; min-height: 100vh; padding-bottom: var(--unten); overscroll-behavior-y: none; }
-/* Weltraum wie unter der Insel am PC: Sterne, violetter Kristall-Schein unten, blaues Leuchten oben */
-#himmel { position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(60% 35% at 50% 108%, rgba(178,92,255,.42), transparent 70%),
-    radial-gradient(45% 25% at 85% 100%, rgba(255,95,162,.18), transparent 70%),
-    radial-gradient(70% 40% at 20% -5%, rgba(63,74,190,.35), transparent 70%),
-    linear-gradient(180deg, #070920 0%, #04051a 55%, #0a0d37 100%); }
-#himmel::before, #himmel::after { content: ""; position: absolute; inset: 0; background-repeat: repeat;
-  background-image: radial-gradient(1.2px 1.2px at 20px 30px, #fff9, transparent), radial-gradient(1px 1px at 120px 80px, #fff7, transparent),
-    radial-gradient(1.4px 1.4px at 200px 160px, #fffa, transparent), radial-gradient(1px 1px at 60px 210px, #fff6, transparent),
-    radial-gradient(1px 1px at 260px 40px, #fff8, transparent);
-  background-size: 300px 260px; opacity: .55; }
-#himmel::after { background-size: 410px 370px; background-position: 90px 50px; opacity: .35; animation: funkeln 6s ease-in-out infinite alternate; }
-@keyframes funkeln { to { opacity: .12; } }
-body.ruhig #himmel::before, body.ruhig #himmel::after { display: none; }
-@media (prefers-reduced-motion: reduce) { #himmel::after, #pc.an .punkt, .erscheinen { animation: none; } .toast { transition: none; } }
-a { color: var(--akzent); }
-.glas { background: var(--glas); border: 1px solid var(--rand);
-  box-shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06); }
-
-header.glas, nav.unten.glas { background: rgba(14,17,32,.62); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); }
-/* Kopfleiste wie am PC: Logo, Titel, Unterzeile, Zähler-Pillen */
-header { position: sticky; top: 0; z-index: 5; margin: 0; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; border-radius: 0 0 20px 20px; border-top: 0; }
-.kopf { display: flex; align-items: center; gap: 10px; }
-.logo { width: 36px; height: 36px; flex: none; filter: drop-shadow(0 4px 10px rgba(155,123,255,.45)); }
-.kopf .tt { flex: 1; min-width: 0; }
-.kopf h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: .1px; }
-.kopf .unter { font-size: 12px; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rund { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.05); border: 1px solid var(--rand2); color: var(--text); padding: 0; }
-.rund svg { width: 18px; height: 18px; }
-.pillen { display: flex; gap: 6px; overflow-x: auto; margin-top: 10px; scrollbar-width: none; }
-.pillen::-webkit-scrollbar, .filter::-webkit-scrollbar { display: none; }
-.pille { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid var(--rand); font-size: 13px; color: #d7dbe8; }
-.pille b { color: #fff; font-weight: 700; }
-.pille i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
-#pc { margin-top: 8px; border-radius: 12px; padding: 8px 12px; font-size: 13.5px; display: flex; gap: 8px; align-items: center; }
-#pc.an { background: rgba(62,224,143,.10); border: 1px solid rgba(62,224,143,.32); }
-#pc.aus { background: rgba(255,194,61,.08); border: 1px solid rgba(255,194,61,.30); }
-#pc.offline { background: rgba(127,208,255,.08); border: 1px solid rgba(127,208,255,.3); }
-#pc .punkt { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-#pc.an .punkt { background: var(--gruen); box-shadow: 0 0 10px var(--gruen); animation: puls 2s ease-in-out infinite; }
-#pc.aus .punkt { background: var(--gelb); } #pc.offline .punkt { background: var(--hellblau); }
-@keyframes puls { 50% { box-shadow: 0 0 2px var(--gruen); } }
-#pc a { margin-left: auto; font-weight: 650; text-decoration: none; white-space: nowrap; }
-#lage { max-width: 720px; margin: 0 auto; padding: 10px 12px 0; }
-#lage .pillen { margin-top: 0; }
-#installieren { margin-top: 8px; width: 100%; justify-content: center; border-color: rgba(169,155,255,.5); background: rgba(169,155,255,.12); }
-
-main { padding: 10px 12px; max-width: 720px; margin: 0 auto; }
-h2 { font-size: 11.5px; text-transform: uppercase; letter-spacing: 1.4px; color: var(--leise); margin: 18px 4px 8px; font-weight: 700; }
-.karte { border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; position: relative; overflow: hidden; }
-.karte::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--raum, transparent); box-shadow: 0 0 14px var(--raum, transparent); }
-.karte.wartet { border-color: rgba(255,79,100,.55); box-shadow: 0 0 0 1px rgba(255,79,100,.18), 0 0 26px rgba(255,79,100,.16), 0 10px 30px rgba(0,0,0,.35); }
-.zeile { display: flex; align-items: center; gap: 10px; }
-.avatar { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; font-weight: 800; font-size: 16px; flex: none; color: #0b0d1f;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -3px 0 rgba(0,0,0,.18), 0 4px 12px rgba(0,0,0,.35); position: relative; }
-.avatar.lebt::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--gruen); border: 2px solid #0e111d; box-shadow: 0 0 8px var(--gruen); }
-.name { font-weight: 700; }
-.klein { font-size: 12.5px; color: var(--leise); }
-.raumname { display: inline-flex; align-items: center; gap: 5px; }
-.raute { width: 8px; height: 8px; transform: rotate(45deg); border-radius: 1.5px; background: var(--raum, var(--akzent)); box-shadow: 0 0 6px var(--raum, var(--akzent)); flex: none; display: inline-block; }
-.titel { margin: 8px 0 2px; font-size: 14.5px; font-weight: 600; }
-.schritt { font-size: 13px; color: var(--leise); margin-top: 4px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.chip { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; white-space: nowrap; border: 1px solid rgba(255,255,255,.14); border-color: color-mix(in srgb, currentColor 35%, transparent); }
-.chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; box-shadow: 0 0 6px currentColor; }
-.s-arbeitet { color: var(--gruen); background: rgba(62,224,143,.10); }
-.s-wartet { color: var(--rot); background: rgba(255,79,100,.12); }
-.s-bereit { color: var(--blau); background: rgba(90,169,255,.10); }
-.s-fertig, .s-pause { color: var(--leise); background: rgba(154,163,186,.10); }
-.s-rot { color: var(--rot); background: rgba(255,79,100,.12); }
-.s-gelb { color: var(--gelb); background: rgba(255,194,61,.10); }
-.knoepfe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.knopf { min-height: 44px; appearance: none; border: 1px solid var(--rand2); background: rgba(255,255,255,.06); color: var(--text); border-radius: 12px; padding: 8px 13px; font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
-.knopf:active { transform: scale(.97); }
-.knopf.haupt { background: linear-gradient(135deg, #5b6bff, #7a52f0); color: #fff; border: 0; box-shadow: 0 6px 18px rgba(125,120,255,.35), inset 0 1px 0 rgba(255,255,255,.35); }
-.knopf:disabled { opacity: .5; }
-.leer { text-align: center; color: var(--leise); padding: 26px 10px; font-size: 14px; }
-.filter { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: none; }
-.filter button { flex: none; display: inline-flex; align-items: center; gap: 7px; background: rgba(14,17,32,.7); color: #d7dbe8; border: 1px solid var(--rand); border-radius: 999px; padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 600; min-height: 40px; }
-.filter button .zahl2 { color: var(--leise); font-weight: 600; }
-.filter button.an { background: rgba(169,155,255,.18); border-color: rgba(169,155,255,.6); color: #fff; box-shadow: 0 0 14px rgba(169,155,255,.25); }
-textarea, input, select { width: 100%; background: rgba(5,6,26,.6); color: var(--text); border: 1px solid var(--rand2); border-radius: 12px; padding: 11px 12px; font: inherit; }
-textarea:focus, input:focus { outline: none; border-color: rgba(169,155,255,.7); box-shadow: 0 0 0 3px rgba(169,155,255,.18); }
-textarea { min-height: 110px; resize: vertical; }
-label.wahl { display: flex; gap: 10px; align-items: flex-start; padding: 10px 11px; border: 1px solid var(--rand); border-radius: 12px; margin-top: 8px; background: var(--kachel); }
-label.wahl.gewaehlt, label.wahl:has(input:checked) { border-color: rgba(169,155,255,.6); background: rgba(169,155,255,.10); }
-label.wahl input { width: auto; margin-top: 4px; accent-color: var(--akzent); }
-.balken { height: 8px; border-radius: 6px; background: rgba(255,255,255,.06); overflow: hidden; margin-top: 8px; }
-.balken i { display: block; height: 100%; border-radius: 6px; box-shadow: 0 0 10px currentColor; }
-.zahlen { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.kachel { background: var(--kachel); border: 1px solid var(--rand); border-radius: 14px; padding: 12px 13px; }
-.kachel .gross, .zahlen .gross { font-size: 26px; font-weight: 800; margin-top: 0; letter-spacing: -.3px; }
-.saeulen { display: flex; align-items: flex-end; gap: 6px; height: 120px; margin-top: 4px; }
-.saeulen div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; height: 100%; }
-.saeulen span { width: 100%; border-radius: 7px 7px 3px 3px; background: linear-gradient(180deg, #c3b6ff, #6f5df0); min-height: 2px; box-shadow: 0 0 14px rgba(155,123,255,.35); }
-.saeulen small { font-size: 12px; color: var(--leise); }
-.hinweis { font-size: 13px; color: var(--leise); background: rgba(14,17,32,.55); border: 1px solid var(--rand); border-radius: 12px; padding: 10px 12px; margin: 4px 0 10px; }
-.toast { position: fixed; left: 50%; bottom: calc(var(--unten) + 10px); transform: translateX(-50%); color: var(--text); padding: 10px 16px; border-radius: 14px; font-size: 14px; z-index: 9; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; text-align: center; }
-.toast.zeigen { opacity: 1; }
-
-/* Unten: schwebendes Glas-Dock wie die Knopfleiste am PC */
-nav.unten { position: fixed; left: 10px; right: 10px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 5; display: grid; grid-template-columns: repeat(5, 1fr); border-radius: 22px; padding: 6px; }
-nav.unten button { background: none; border: 0; color: var(--leise); font: inherit; font-size: 11.5px; font-weight: 600; padding: 6px 0 5px; min-height: 52px; display: flex; flex-direction: column; align-items: center; gap: 3px; position: relative; border-radius: 16px; }
-nav.unten svg { width: 22px; height: 22px; }
-nav.unten button.an { color: #fff; background: linear-gradient(135deg, rgba(125,140,255,.35), rgba(155,116,255,.35)); box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 0 18px rgba(155,116,255,.3); }
-nav.unten .zahl { position: absolute; top: 2px; left: 56%; background: var(--rot); color: #fff; font-size: 10px; font-weight: 800; border-radius: 9px; padding: 0 5px; min-width: 16px; box-shadow: 0 0 8px var(--rot); }
-
-#login { max-width: 380px; margin: 14vh auto 0; display: grid; gap: 10px; padding: 22px 18px; border-radius: 22px; }
-#login[hidden], [hidden] { display: none !important; }
-#login .logo { width: 64px; height: 64px; margin: 0 auto 2px; }
-#login h1 { text-align: center; margin: 0 0 6px; font-size: 22px; }
-.fehler { color: var(--rot); font-size: 14px; min-height: 1em; }
-.pr-zahl { font-variant-numeric: tabular-nums; }
-.plus { color: var(--gruen); } .minus { color: var(--rot); }
-.erscheinen { animation: rein .28s ease-out both; }
-@keyframes rein { from { opacity: 0; transform: translateY(6px); } }
-</style>
+<!-- Das 3D-Haus ist dieselbe Datei wie am PC (Clips-Pipeline\agenten-haus\web), Stand 17.12. Daten kommen am Handy aus dem Supabase-Spiegel (haus/spiegel.js). -->
+<link rel="stylesheet" href="haus/3d/haus.css">
+<link rel="stylesheet" href="haus/handy.css">
+<script type="importmap">
+{ "imports": {
+  "three": "./haus/3d/vendor/three/build/three.module.js",
+  "three/addons/": "./haus/3d/vendor/three/examples/jsm/"
+} }
+</script>
 </head>
 <body>
-<div id="himmel"></div>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="LGa" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#f09a10"/></linearGradient><linearGradient id="LGb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9cc6"/><stop offset="1" stop-color="#e0307e"/></linearGradient><linearGradient id="LGc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8af5d8"/><stop offset="1" stop-color="#12a885"/></linearGradient><linearGradient id="LGd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8cc8ff"/><stop offset="1" stop-color="#1d6fe0"/></linearGradient><linearGradient id="LGe" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c6b3ff"/><stop offset="1" stop-color="#6a45e8"/></linearGradient></defs></svg>
-<form id="login" class="glas" hidden>
-  <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,6 94,38 77,94 23,94 6,38" fill="#1a1440"/><polygon points="50,6 50,49 6,38" fill="url(#LGa)"/><polygon points="50,6 94,38 50,49" fill="url(#LGb)"/><polygon points="6,38 50,49 23,94" fill="url(#LGc)"/><polygon points="50,49 23,94 77,94" fill="url(#LGd)"/><polygon points="50,49 77,94 94,38" fill="url(#LGe)"/><polygon points="50,6 94,38 77,94 23,94 6,38" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linejoin="round"/></svg>
-  <h1>Agenten-Haus</h1>
-  <input id="mail" type="email" autocomplete="username" placeholder="E-Mail" required>
-  <input id="pw" type="password" autocomplete="current-password" placeholder="Passwort" required>
-  <button class="knopf haupt" type="submit" style="justify-content:center">Anmelden</button>
-  <div id="loginfehler" class="fehler"></div>
-  <button type="button" class="knopf" id="installieren2" hidden style="justify-content:center">Als App installieren</button>
-</form>
 
-<div id="app" hidden>
-<header class="glas">
-  <div class="kopf">
-    <svg class="logo" viewBox="0 0 100 100" aria-hidden="true"><polygon points="50,6 94,38 77,94 23,94 6,38" fill="#1a1440"/><polygon points="50,6 50,49 6,38" fill="url(#LGa)"/><polygon points="50,6 94,38 50,49" fill="url(#LGb)"/><polygon points="6,38 50,49 23,94" fill="url(#LGc)"/><polygon points="50,49 23,94 77,94" fill="url(#LGd)"/><polygon points="50,49 77,94 94,38" fill="url(#LGe)"/><polygon points="50,6 94,38 77,94 23,94 6,38" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linejoin="round"/></svg>
-    <div class="tt"><h1>Agenten-Haus</h1><div class="unter" id="unter">alle Claude-Agenten</div></div>
-    <button class="rund" id="neu" title="Neu laden" aria-label="Neu laden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
-    <button class="rund" id="abmelden" title="Abmelden" aria-label="Abmelden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg></button>
+<div id="szene"></div>
+<header id="kopf" class="glas">
+  <div class="marke"><span class="kristall"></span><div><b>Agenten-Haus</b><small id="untertitel">alle Agenten, live</small></div></div>
+  <div class="zaehler" id="zaehler"></div>
+  <div class="rechts">
+    <div class="suche"><svg class="lupe" viewBox="0 0 24 24" width="15" height="15"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="suche" type="search" placeholder="Agent suchen …" autocomplete="off" aria-label="Agent oder Thread suchen"><kbd>/</kbd><div id="treffer"></div></div>
+    <button id="glocke" class="rund" aria-label="Melden, wenn jemand auf dich wartet" title="Melden, wenn jemand auf dich wartet"><svg viewBox="0 0 24 24" width="17" height="17"><path d="M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM10 19a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+    <button id="ton" class="rund" aria-label="Ton an oder aus"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path class="wellen" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path class="aus" d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button id="meeting" class="haupt">Besprechung starten</button>
+    <span id="uhr"></span>
+    <button id="neu" class="rund" aria-label="Stand neu holen" title="Stand neu holen"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg></button>
+    <button id="abmelden" class="rund" aria-label="Abmelden" title="Abmelden"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg></button>
   </div>
 </header>
-<section id="lage">
-  <div class="pillen" id="pillen"></div>
-  <div id="pc" class="aus glas"><span class="punkt"></span><span id="pctext">Lade Stand …</span></div>
-  <button class="knopf" id="installieren" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Als App installieren</button>
-</section>
-<main id="inhalt"></main>
-<nav class="unten glas">
-  <button data-ansicht="agenten" class="an"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>Agenten<span class="zahl" id="z-agenten" hidden></span></button>
-  <button data-ansicht="prs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="12" r="2.2"/><path d="M6 7.2v9.6M8.2 5H12a4 4 0 0 1 4 4v.8"/></svg>Änderungen<span class="zahl" id="z-prs" hidden></span></button>
-  <button data-ansicht="besprechung"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Besprechung</button>
-  <button data-ansicht="zahlen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg>Zahlen</button>
-  <button data-ansicht="auftrag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/></svg>Auftrag</button>
-</nav>
+<aside id="panel" class="zu glas">
+  <button id="panel-zu" aria-label="Schließen">×</button>
+  <div id="panel-inhalt"></div>
+</aside>
+
+<div id="hilfe-box"><div class="hilfe-karte">
+  <h3>So bedienst du das Haus</h3>
+  <dl>
+    <dt>Figur antippen</dt><dd>Kamera fliegt hin, rechts siehst du live, was sie macht. Unten schreibst du ihr direkt.</dd>
+    <dt>Zum Thread</dt><dd>öffnet den Thread oder die Sitzung, auch am Handy. Codex öffnet die Codex-App.</dd>
+    <dt>Kopieren und hinspringen</dt><dd>kopiert deinen Text und öffnet den Thread, dort Strg+V.</dd>
+    <dt>Wolken-Geister</dt><dd>sind Cloud-Threads mit Pull Request. Antippen für die Liste.</dd>
+    <dt>Besprechung</dt><dd>alle berichten, das Haus prüft Liegengebliebenes und Vergessenes, ChatGPT schärft neue Masterprompts, dann verteilst du sie.</dd>
+    <dt>Tasten</dt><dd>Q und E drehen, H ganzes Haus, / Suche, Esc schließt, ? diese Hilfe.</dd>
+    <dt>Glocke</dt><dd>meldet dich, wenn jemand auf dich wartet, auch wenn das Fenster im Hintergrund ist.</dd>
+  </dl>
+  <small>Rote Figur = wartet auf dich, grün = arbeitet, blau = wartet auf Auftrag, grau = fertig.</small>
+</div></div>
+<aside id="dock" aria-label="Räume und Live">
+  <section class="dock-teil glas" data-teil="raeume">
+    <button class="teil-kopf" type="button" aria-expanded="true" title="Antippen klappt auf und zu, ziehen geht auch"><i class="griff" aria-hidden="true"></i><span class="teil-titel">Räume</span><small id="raeume-summe"></small><svg class="pfeil" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="teil-inhalt"><div><nav id="raumleiste" aria-label="Räume"></nav></div></div>
+  </section>
+  <section class="dock-teil glas live" data-teil="live">
+    <button class="teil-kopf" type="button" aria-expanded="true" title="Antippen klappt auf und zu, ziehen geht auch"><i class="griff" aria-hidden="true"></i><span class="teil-titel"><i class="live-punkt" aria-hidden="true"></i>Gerade dabei</span><small></small><svg class="pfeil" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="teil-inhalt"><div><div id="ticker"></div></div></div>
+  </section>
+</aside>
+<aside id="verbrauch" aria-label="Verbrauch">
+  <section class="dock-teil glas" data-teil="statistik">
+    <button class="teil-kopf" type="button" aria-expanded="true" title="Antippen klappt auf und zu, ziehen geht auch"><i class="griff" aria-hidden="true"></i><span class="teil-titel">Verbrauch</span><small id="stat-kurz"></small><svg class="pfeil" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div class="teil-inhalt"><div><div id="statistik"><div class="stat-lade">Zähle Tokens aus den Protokollen …</div></div></div></div>
+  </section>
+</aside>
+<div id="kamera-knoepfe" class="glas">
+  <button class="rund" id="dreh-l" title="Nach links drehen (Q)" aria-label="Nach links drehen"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M9 7H4V2M4.5 7A9 9 0 1 1 3 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="rund" id="heim" title="Ganzes Haus (H)" aria-label="Ganzes Haus zeigen"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 11l9-7 9 7M6 9.5V20h12V9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+  <button class="rund" id="dreh-r" title="Nach rechts drehen (E)" aria-label="Nach rechts drehen"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M15 7h5V2M19.5 7A9 9 0 1 0 21 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <button class="rund" id="hilfe" title="Hilfe (?)" aria-label="Hilfe"><b style="font-size:15px">?</b></button>
+  <button class="rund" id="kreisen" title="Langsam kreisen, wenn du nichts tust" aria-label="Kreisen an oder aus"><svg viewBox="0 0 24 24" width="18" height="18"><ellipse cx="12" cy="12" rx="9" ry="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg></button>
 </div>
-<div class="toast glas" id="toast" role="status" aria-live="polite"></div>
+<div id="hinweis"></div>
+
+<!-- ================= Handy: Anmeldung, Glas-Blatt mit Listen ================= -->
+<form id="login" class="glas" hidden>
+  <svg class="kristall-gross" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="LGa" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#f09a10"/></linearGradient><linearGradient id="LGb" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9cc6"/><stop offset="1" stop-color="#e0307e"/></linearGradient><linearGradient id="LGc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8af5d8"/><stop offset="1" stop-color="#12a885"/></linearGradient><linearGradient id="LGd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8cc8ff"/><stop offset="1" stop-color="#1d6fe0"/></linearGradient><linearGradient id="LGe" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c6b3ff"/><stop offset="1" stop-color="#6a45e8"/></linearGradient></defs><polygon points="50,6 94,38 77,94 23,94 6,38" fill="#1a1440"/><polygon points="50,6 50,49 6,38" fill="url(#LGa)"/><polygon points="50,6 94,38 50,49" fill="url(#LGb)"/><polygon points="6,38 50,49 23,94" fill="url(#LGc)"/><polygon points="50,49 23,94 77,94" fill="url(#LGd)"/><polygon points="50,49 77,94 94,38" fill="url(#LGe)"/><polygon points="50,6 94,38 77,94 23,94 6,38" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3" stroke-linejoin="round"/></svg>
+  <h1>Agenten-Haus</h1>
+  <p>Melde dich an, dann zieht dein Haus ein.</p>
+  <input id="mail" type="email" autocomplete="username" placeholder="E-Mail" required>
+  <input id="pw" type="password" autocomplete="current-password" placeholder="Passwort" required>
+  <button class="knopf haupt" type="submit">Anmelden</button>
+  <div id="loginfehler" class="fehler"></div>
+  <button type="button" class="knopf" id="installieren2" hidden>Als App installieren</button>
+</form>
+<section id="blatt" class="glas" aria-label="Listen">
+  <button id="blatt-griff" type="button" aria-label="Liste schließen"><i></i></button>
+  <div id="blatt-kopf"><div id="lage" class="glas aus"><i></i><span id="lage-text"></span></div><button class="knopf" id="installieren" type="button" hidden>Als App auf den Startbildschirm</button></div>
+  <div id="inhalt"></div>
+  <nav id="reiter">
+    <button data-ansicht="agenten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="17" cy="9" r="2.4"/><path d="M15.8 14.2c2.4.2 4 1.7 4.6 4.8"/></svg>Agenten<span class="zahl" id="z-agenten" hidden></span></button>
+    <button data-ansicht="prs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="12" r="2.2"/><path d="M6 7.2v9.6M8.2 5H12a4 4 0 0 1 4 4v.8"/></svg>Änderungen<span class="zahl" id="z-prs" hidden></span></button>
+    <button data-ansicht="besprechung"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>Besprechung</button>
+    <button data-ansicht="zahlen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/></svg>Zahlen</button>
+    <button data-ansicht="auftrag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 7l3 3"/></svg>Auftrag</button>
+  </nav>
+</section>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="haus/vendor/supabase-2.45.4.js"></script>
-<script>
-// Agenten-Haus Spiegel (15.12.2026). Zeigt den letzten Stand, den der PC nach Supabase schreibt (Tabelle haus_stand).
-// Läuft ohne PC. Schutz: Login plus Zeilenschutz (nur Konten in "erlaubt"). In dieser Datei stehen keine privaten Daten.
-const URL_ = "https://ycmecdixsdfhcspqeinw.supabase.co";
-const KEY = "sb_publishable_cyLyZvgu7N2RbPv58E7aBA_AigcopE6";   // öffentlich gedacht, Schutz über Login + Zeilenschutz
-const PC_LIVE = "http://100.93.141.24:8810/";                    // Haus live über Tailscale (nur Marvins Netz)
-const sb = supabase.createClient(URL_, KEY);
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const sicherLink = u => /^https:\/\/(claude\.ai|github\.com)\//.test(String(u || "")) ? String(u) : "";   // codex:// geht am Handy nicht
-const STATUS = { arbeitet: "arbeitet", wartet: "wartet auf dich", bereit: "bereit", fertig: "fertig", pause: "Pause (PC aus)" };
-// Raumfarben 1:1 vom PC-Haus (Rauten an den Raumschildern)
-const RAEUME = [[/spiel|roblox|element|studio\b/i, "#9b7bff"], [/gehirn|archiv|wissen/i, "#ffc23d"], [/clip|krumm|schnitt|video/i, "#ff5fa2"],
-  [/klavier|piano|musik/i, "#2fe0b5"], [/besprech/i, "#b9a6ff"], [/codex|prüf/i, "#3fa2ff"], [/werkstatt|bau|code/i, "#ff8f3d"]];
-const raumFarbe = (...t) => { const x = t.filter(Boolean).join(" "); for (const [m, f] of RAEUME) if (m.test(x)) return f; return "#a99bff"; };
-const FARBEN = ["#b9a6ff", "#3ee08f", "#ffc23d", "#5aa9ff", "#ff5fa2", "#ff8f3d", "#7fd0ff", "#2fe0b5"];
-let ansicht = "agenten", stand = {}, filter = "alle", pcAn = false;
-
-function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("zeigen"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("zeigen"), 2600); }
-function vor(iso) {
-  if (!iso) return "unbekannt";
-  const min = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (min < 1) return "gerade eben"; if (min < 60) return `vor ${min} Min`;
-  if (min < 48 * 60) return `vor ${Math.round(min / 60)} Std`; return `vor ${Math.round(min / 1440)} Tagen`;
-}
-function uhr(iso) { return iso ? new Date(iso).toLocaleString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "?"; }
-function farbe(t) { let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return FARBEN[h % FARBEN.length]; }
-function neueSitzung(text, repo) {
-  const p = new URLSearchParams(); if (text) p.set("q", text); if (repo) p.set("repo", repo);
-  return "https://claude.ai/code/new?" + p.toString().replace(/\+/g, "%20");
-}
-async function kopierenUndOeffnen(text, link) {
-  try { await navigator.clipboard.writeText(text); toast("Kopiert. In der Claude-App einfügen und senden."); } catch (e) { toast("Kopieren ging nicht, Text bitte selbst markieren."); }
-  if (link) setTimeout(() => { location.href = link; }, 700);
-}
-
-async function start() {
-  let { data } = await sb.auth.getSession();
-  konto = data.session?.user?.id || konto || localStorage.getItem("agentenhaus-konto");
-  if (data.session) localStorage.setItem("agentenhaus-konto", konto);
-  // Offline läuft der Login-Schlüssel nach etwa einer Stunde ab. Dann trotzdem den gespeicherten Stand zeigen, nur lesen.
-  const nurLesen = !data.session && !navigator.onLine && konto && gemerkt(konto);
-  $("#login").hidden = !!data.session || !!nurLesen; $("#app").hidden = !data.session && !nurLesen;
-  if (data.session || nurLesen) laden();
-}
-$("#login").onsubmit = async e => {
-  e.preventDefault();
-  const { error } = await sb.auth.signInWithPassword({ email: $("#mail").value.trim(), password: $("#pw").value });
-  $("#loginfehler").textContent = error ? "Anmeldung fehlgeschlagen: " + error.message : "";
-  if (!error) start();
-};
-$("#abmelden").onclick = async () => { vergessen(); await sb.auth.signOut(); stand = {}; $("#inhalt").innerHTML = ""; start(); };
-$("#neu").onclick = () => laden();
-sb.auth.onAuthStateChange((ereignis) => { if (ereignis === "SIGNED_OUT") { vergessen(); stand = {}; $("#inhalt").innerHTML = ""; start(); } });
-document.querySelectorAll("nav.unten [data-ansicht]").forEach(b => b.onclick = () => {
-  ansicht = b.dataset.ansicht; document.querySelectorAll("nav.unten [data-ansicht]").forEach(x => { x.classList.toggle("an", x === b); x.toggleAttribute("aria-current", x === b); });
-  window.scrollTo(0, 0); zeige();
-});
-document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("#app").hidden) laden(); });
-
-// Letzter Stand bleibt nur auf diesem Handy (localStorage), damit die App auch ohne Netz etwas zeigt. Abmelden löscht ihn.
-const SPEICHER = "agentenhaus-stand-";   // + Konto-ID, damit ein anderes Konto nie fremden Stand sieht
-let konto = null;
-const ALT_MAX = 14 * 24 * 3600 * 1000;    // älter als 14 Tage wird nicht mehr gezeigt
-function merken(zeilen, info) { if (!konto) return; try { localStorage.setItem(SPEICHER + konto, JSON.stringify({ zeilen, info, geholt: Date.now() })); } catch (e) {} }
-function gemerkt(id) { try { const a = JSON.parse(localStorage.getItem(SPEICHER + (id || konto)) || "null"); return a && Date.now() - a.geholt < ALT_MAX ? a : null; } catch (e) { return null; } }
-function vergessen() { konto = null; try { localStorage.removeItem("agentenhaus-konto"); Object.keys(localStorage).filter(k => k.startsWith(SPEICHER)).forEach(k => localStorage.removeItem(k)); } catch (e) {} }
-
-async function laden() {
-  let zeilen, info, offline = false;
-  try {
-    const [s, i] = await Promise.all([
-      sb.from("haus_stand").select("teil,daten,stand"),
-      sb.from("info").select("wert").eq("schluessel", "pc").maybeSingle()]);
-    if (s.error && /JWT|auth/i.test(s.error.message)) { await sb.auth.signOut(); return start(); }
-    if (s.error) throw s.error;
-    zeilen = s.data || []; info = i.data?.wert || null;
-    if ((await sb.auth.getSession()).data.session) merken(zeilen, info); else return;   // inzwischen abgemeldet
-  } catch (fehler) {
-    if (navigator.onLine && !/fetch|network|Failed/i.test(fehler.message || "")) { $("#inhalt").innerHTML = `<div class="leer">Stand nicht lesbar: ${esc(fehler.message || "")}</div>`; return; }
-    const alt = gemerkt();
-    if (!alt) { $("#inhalt").innerHTML = `<div class="leer">Kein Netz und noch kein gespeicherter Stand.</div>`; return; }
-    zeilen = alt.zeilen; info = alt.info; offline = true;
-  }
-  stand = {}; for (const z of zeilen) if (z.teil !== "puls") stand[z.teil] = { ...z.daten, _stand: z.stand };
-  // PC gilt als an, wenn der Haus-Abgleich oder der Clips-Abgleich vor höchstens 3 Minuten lief.
-  const zeiten = zeilen.map(z => new Date(z.stand).getTime());
-  const clips = info?.letzter_abgleich ? info.letzter_abgleich * 1000 : 0;
-  const letzter = Math.max(0, clips, ...zeiten);
-  pcAn = !offline && letzter && Date.now() - letzter < 3 * 60000;
-  const pc = $("#pc"); pc.classList.remove("an", "aus", "offline"); pc.classList.add(offline ? "offline" : pcAn ? "an" : "aus");
-  const wann = letzter ? new Date(letzter).toISOString() : null;
-  $("#pctext").innerHTML = offline ? `Kein Netz. Du siehst den gespeicherten Stand von ${esc(uhr(wann))}.`
-    : !letzter ? "Noch kein Stand vom PC da."
-    : pcAn ? "PC an, Stand ist aktuell." : `PC aus. Stand von ${esc(uhr(wann))} (${vor(wann)}).`;
-  $("#unter").textContent = pcAn ? "alle Claude-Agenten, live" : "alle Claude-Agenten, Stand " + vor(wann);
-  pc.querySelector("a")?.remove();
-  if (pcAn) $("#pctext").insertAdjacentHTML("afterend", `<a href="${PC_LIVE}">Live-Haus öffnen</a>`);
-  const liste = stand.agenten?.liste || [];
-  const zaehle = st => liste.filter(a => a.status === st).length;
-  const wartende = zaehle("wartet");
-  // Zähler-Pillen wie oben in der PC-Leiste
-  $("#pillen").innerHTML = [[zaehle("arbeitet"), "arbeiten", "var(--gruen)"], [wartende, "brauchen dich", "var(--rot)"],
-    [zaehle("bereit"), "warten auf Auftrag", "var(--blau)"], [zaehle("fertig"), "fertig", "var(--leise)"]]
-    .map(([n, t, f]) => `<span class="pille"><i style="color:${f}"></i><b>${n}</b> ${t}</span>`).join("");
-  const zA = $("#z-agenten"); zA.hidden = !wartende; zA.textContent = wartende;
-  const offenePRs = (stand.prs?.liste || []).filter(p => !p.entwurf).length;
-  const zP = $("#z-prs"); zP.hidden = !offenePRs; zP.textContent = offenePRs;
-  zeige();
-}
-
-function zeige() {
-  const f = { agenten: zeigeAgenten, prs: zeigePRs, besprechung: zeigeBesprechung, zahlen: zeigeZahlen, auftrag: zeigeAuftrag }[ansicht];
-  f();
-}
-
-function zeigeAgenten() {
-  const liste = (stand.agenten?.liste || []).slice();
-  const reihenfolge = { wartet: 0, arbeitet: 1, bereit: 2, pause: 3, fertig: 4 };
-  liste.sort((a, b) => (reihenfolge[a.status] ?? 5) - (reihenfolge[b.status] ?? 5) || String(b.zeit).localeCompare(String(a.zeit)));
-  const projekte = [...new Set(liste.map(a => a.projekt || "Sonstiges"))];
-  const sichtbar = liste.filter(a => filter === "alle" || (filter === "wartet" ? a.status === "wartet" : (a.projekt || "Sonstiges") === filter));
-  const anzahl = p => p === "alle" ? liste.length : p === "wartet" ? liste.filter(a => a.status === "wartet").length : liste.filter(a => (a.projekt || "Sonstiges") === p).length;
-  const chipFarbe = p => p === "alle" ? "#a99bff" : p === "wartet" ? "#ff4f64" : raumFarbe(p);
-  let h = `<div class="filter">${["alle", "wartet", ...projekte].map(p => `<button data-f="${esc(p)}" class="${p === filter ? "an" : ""}" style="--raum:${chipFarbe(p)}"><i class="raute"></i>${esc(p === "alle" ? "Alle" : p === "wartet" ? "Wartet auf dich" : p)} <span class="zahl2">${anzahl(p)}</span></button>`).join("")}</div>`;
-  if (!navigator.onLine) h += `<div class="hinweis">Kein Netz: alter Stand, ob der PC gerade an ist, sieht man erst wieder mit Netz.</div>`;
-  else if (!pcAn && liste.some(a => a.art === "pc")) h += `<div class="hinweis">PC aus: Threads, die auf dem PC laufen, machen gerade Pause. Cloud-Threads arbeiten weiter.</div>`;
-  if (!sichtbar.length) h += `<div class="leer">${liste.length ? "Hier ist gerade niemand." : "Noch kein Stand vom PC. Er kommt beim nächsten PC-Start."}</div>`;
-  for (const a of sichtbar) {
-    const st = !pcAn && a.art === "pc" && a.status === "arbeitet" ? "pause" : a.status;
-    const link = sicherLink(a.link);
-    const rf = raumFarbe(a.raum, a.projekt);
-    h += `<div class="glas karte erscheinen ${st === "wartet" ? "wartet" : ""}" style="--raum:${rf}">
-      <div class="zeile">
-        <div class="avatar ${st === "arbeitet" ? "lebt" : ""}" style="background:linear-gradient(145deg,#fff6,transparent 60%),${farbe(a.name || a.id)}">${esc((a.name || "?").slice(0, 1))}</div>
-        <div style="flex:1;min-width:0"><div class="name">${esc(a.name || "Agent")} <span class="klein">${esc(a.modell || "")}</span></div>
-          <div class="klein raumname"><i class="raute"></i>${esc(a.projekt || "")}${a.raum ? " · " + esc(a.raum) : ""} · ${a.art === "cloud" ? "Cloud" : a.art === "codex" ? "Codex" : "PC"}</div></div>
-        <span class="chip s-${esc(st)}">${esc(STATUS[st] || st || "?")}</span>
-      </div>
-      ${a.titel ? `<div class="titel">${esc(a.titel)}</div>` : ""}
-      ${a.letzter_schritt ? `<div class="schritt">${esc(a.letzter_schritt)} <span class="klein">· ${vor(a.zeit)}</span></div>` : ""}
-      <div class="knoepfe">
-        ${link ? `<a class="knopf haupt" href="${esc(link)}">Zum Thread</a>` : ""}
-        ${link ? `<button class="knopf" data-antwort="${esc(a.id)}">Antwort schreiben</button>` : ""}
-      </div></div>`;
-  }
-  $("#inhalt").innerHTML = h;
-  document.querySelectorAll(".filter [data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; zeigeAgenten(); });
-  document.querySelectorAll("[data-antwort]").forEach(b => b.onclick = () => antwortFenster(liste.find(a => a.id === b.dataset.antwort)));
-}
-
-function antwortFenster(a) {
-  if (!a) return;
-  const karte = document.createElement("div");
-  karte.className = "glas karte erscheinen"; karte.innerHTML = `<div class="name">Antwort an ${esc(a.name)}</div>
-    <div class="klein" style="margin:4px 0 8px">Der Text wird kopiert und der Thread geht in der Claude-App auf. Dort einfügen und senden.</div>
-    <textarea placeholder="Was soll ${esc(a.name)} wissen?"></textarea>
-    <div class="knoepfe"><button class="knopf haupt">Kopieren und hinspringen</button><button class="knopf">Abbrechen</button></div>`;
-  $("#inhalt").prepend(karte); window.scrollTo(0, 0); karte.querySelector("textarea").focus();
-  const [los, ab] = karte.querySelectorAll("button");
-  los.onclick = () => { const t = karte.querySelector("textarea").value.trim(); if (t) kopierenUndOeffnen(t, sicherLink(a.link)); };
-  ab.onclick = () => karte.remove();
-}
-
-function zeigePRs() {
-  const liste = stand.prs?.liste || [];
-  let h = `<div class="hinweis">Übernehmen machst du in der GitHub-App: Knopf tippen, dort „Merge“. Dafür liegt kein Schlüssel auf dem Handy. Stand ${esc(vor(stand.prs?._stand))}.</div>`;
-  if (!liste.length) h += `<div class="leer">Keine offenen Änderungen.</div>`;
-  for (const p of liste) {
-    const ch = { gruen: ["s-arbeitet", "Prüfungen grün"], rot: ["s-rot", "Prüfung rot"], laeuft: ["s-wartet", "Prüfung läuft"] }[p.pruefungen] || ["s-fertig", "keine Prüfung"];
-    const url = sicherLink(p.url), thread = sicherLink(p.thread_link);
-    h += `<div class="glas karte">
-      <div class="zeile"><div style="flex:1;min-width:0"><div class="klein">${esc(p.repo)} #${esc(p.nummer)}${p.projekt ? " · " + esc(p.projekt) : ""}</div>
-        <div class="name" style="margin-top:2px">${esc(p.titel)}</div></div>
-        ${p.entwurf ? `<span class="chip s-fertig">Entwurf</span>` : `<span class="chip ${ch[0]}">${ch[1]}</span>`}</div>
-      <div class="klein pr-zahl" style="margin-top:6px">${esc(p.dateien ?? "?")} Dateien · <span class="plus">+${esc(p.plus ?? 0)}</span> <span class="minus">−${esc(p.minus ?? 0)}</span>${p.konflikt ? ` · <span class="minus">Konflikt</span>` : ""} · ${vor(p.zeit)}</div>
-      <div class="knoepfe">
-        ${url ? `<a class="knopf haupt" href="${esc(url)}">${p.entwurf ? "Ansehen" : "In GitHub übernehmen"}</a>` : ""}
-        ${url ? `<a class="knopf" href="${esc(url)}/files">Änderung ansehen</a>` : ""}
-        ${thread ? `<a class="knopf" href="${esc(thread)}">Zum Thread</a>` : ""}
-      </div></div>`;
-  }
-  $("#inhalt").innerHTML = h;
-}
-
-function punktListe(titel, eintraege, mitSitzung) {
-  if (!eintraege?.length) return "";
-  return `<h2>${esc(titel)}</h2>` + eintraege.map((e, i) => {
-    const link = sicherLink(e.link);
-    return `<div class="glas karte"><div>${esc(e.text)}</div>${e.fuer ? `<div class="klein" style="margin-top:4px">${esc(e.fuer)}</div>` : ""}
-      <div class="knoepfe">${link ? `<a class="knopf" href="${esc(link)}">Hinspringen</a>` : ""}
-      ${mitSitzung ? `<a class="knopf haupt" href="${esc(neueSitzung(e.text, e.repo))}">Als neue Sitzung starten</a>` : ""}</div></div>`;
-  }).join("");
-}
-
-function zeigeBesprechung() {
-  const b = stand.besprechung || {};
-  let h = `<div class="hinweis">Letzte Besprechung ${esc(vor(b._stand))}. Eine neue Besprechung mit KI braucht den PC. Ohne PC: Entwurf als neue Cloud-Sitzung starten oder im Projektchat der Claude-App besprechen.</div>`;
-  h += punktListe("Wartet auf dich", b.wartet) + punktListe("Vielleicht vergessen", b.vergessen) + punktListe("Liegt herum", b.herum)
-     + punktListe("Veraltet oder doppelt", b.veraltet) + punktListe("Masterprompt-Entwürfe", b.entwuerfe, true);
-  const projekte = (stand.projekte?.liste || []).filter(p => sicherLink(p.link));
-  if (projekte.length) h += `<h2>Projektchat öffnen</h2><div class="knoepfe">${projekte.map(p => `<a class="knopf" href="${esc(sicherLink(p.link))}">${esc(p.name)}</a>`).join("")}</div>`;
-  if (!b.wartet && !b.entwuerfe && !projekte.length) h += `<div class="leer">Noch keine Besprechung gespiegelt.</div>`;
-  $("#inhalt").innerHTML = h;
-}
-
-function tsd(n) { n = Number(n) || 0; return n >= 1e6 ? (n / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " Mio" : n >= 1e3 ? Math.round(n / 1e3).toLocaleString("de-DE") + " Tsd" : String(n); }
-function zeigeZahlen() {
-  const z = stand.zahlen || {};
-  let h = `<div class="hinweis">Zahlen kommen aus den Protokollen auf dem PC. Stand ${esc(vor(z._stand))}${pcAn ? "" : ", ohne PC nicht frischer"}.</div>`;
-  if (z.heute) h += `<h2>Heute neu verbraucht</h2><div class="zahlen">
-    <div class="kachel"><div class="gross">${tsd(z.heute.claude)}</div><div class="klein">Claude</div></div>
-    <div class="kachel"><div class="gross">${tsd(z.heute.codex)}</div><div class="klein">Codex</div></div></div>`;
-  if (z.tage?.length) {
-    const max = Math.max(1, ...z.tage.map(t => (t.claude || 0) + (t.codex || 0)));
-    h += `<h2>Letzte Tage</h2><div class="glas karte"><div class="saeulen">${z.tage.slice(-7).map(t => `<div><span style="height:${Math.round(((t.claude || 0) + (t.codex || 0)) / max * 100)}%"></span><small>${esc(t.tag)}</small></div>`).join("")}</div></div>`;
-  }
-  if (z.grenzen?.length) h += `<h2>Grenzen</h2>` + z.grenzen.map(g => `<div class="glas karte"><div class="zeile"><div style="flex:1">${esc(g.name)}</div><b>${esc(g.prozent)} %</b></div>
-    <div class="balken"><i style="width:${Math.min(100, Number(g.prozent) || 0)}%;background:${(Number(g.prozent) || 0) >= 85 ? "var(--rot)" : (Number(g.prozent) || 0) >= 60 ? "var(--gelb)" : "var(--gruen)"}"></i></div>
-    ${g.neu_ab ? `<div class="klein" style="margin-top:6px">frei ab ${esc(g.neu_ab)}</div>` : ""}</div>`).join("");
-  if (!z.heute && !z.grenzen) h += `<div class="leer">Noch keine Zahlen gespiegelt.</div>`;
-  $("#inhalt").innerHTML = h;
-}
-
-async function zeigeAuftrag() {
-  let h = `<h2>Neu</h2><div class="glas karte">
-    <textarea id="auftext" maxlength="2000" placeholder="Was soll erledigt werden?"></textarea>
-    <label class="wahl"><input type="radio" name="art" value="cloud" checked><div><b>Jetzt in der Cloud starten</b><div class="klein">Öffnet eine neue Sitzung in der Claude-App. Läuft sofort, auch ohne PC. Gut für Code auf GitHub und Recherche.</div></div></label>
-    <label class="wahl"><input type="radio" name="art" value="aufgabe"><div><b>Aufgabe für den PC</b><div class="klein">Landet beim nächsten PC-Start als „Claude: …“ in den offenen Punkten. Für Rendern, lokale KI, Dateien.</div></div></label>
-    <label class="wahl"><input type="radio" name="art" value="inbox"><div><b>An alle Threads</b><div class="klein">Landet beim nächsten PC-Start in deinen Antworten im Gehirn, jeder Thread liest das beim Start.</div></div></label>
-    <div class="knoepfe"><button class="knopf haupt" id="auflos">Abschicken</button></div></div>
-    <h2>Wartet auf den PC</h2><div id="aufliste"><div class="leer">Lade …</div></div>`;
-  $("#inhalt").innerHTML = h;
-  $("#auflos").onclick = async () => {
-    const text = $("#auftext").value.trim(), art = document.querySelector("input[name=art]:checked").value;
-    if (text.length < 3) return toast("Bitte erst etwas schreiben.");
-    if (art === "cloud") return void (location.href = neueSitzung(text));
-    const { data: s } = await sb.auth.getSession();
-    $("#auflos").disabled = true;
-    const { error } = await sb.from("haus_auftraege").insert({ art, text, von: s.session.user.id });
-    $("#auflos").disabled = false;
-    if (error) return toast("Nicht gespeichert: " + error.message);
-    $("#auftext").value = ""; toast(pcAn ? "Gespeichert, der PC holt es gleich ab." : "Gespeichert, kommt beim nächsten PC-Start dran.");
-    auftraegeListe();
-  };
-  auftraegeListe();
-}
-async function auftraegeListe() {
-  const { data, error } = await sb.from("haus_auftraege").select("id,art,text,erstellt,erledigt,ergebnis").order("id", { ascending: false }).limit(30);
-  const ziel = $("#aufliste"); if (!ziel) return;
-  if (error) return void (ziel.innerHTML = `<div class="leer">${esc(error.message)}</div>`);
-  if (!data.length) return void (ziel.innerHTML = `<div class="leer">Nichts in der Warteschlange.</div>`);
-  ziel.innerHTML = data.map(a => `<div class="glas karte"><div class="zeile"><div style="flex:1" class="klein">${a.art === "inbox" ? "An alle" : "Aufgabe für den PC"} · ${esc(uhr(a.erstellt))}</div>
-      <span class="chip ${a.erledigt ? (a.ergebnis && a.ergebnis.startsWith("Fehler") ? "s-rot" : "s-arbeitet") : "s-wartet"}">${a.erledigt ? (a.ergebnis && a.ergebnis.startsWith("Fehler") ? "Fehler" : "erledigt") : "wartet auf PC"}</span></div>
-      <div class="titel">${esc(a.text)}</div>${a.ergebnis ? `<div class="klein">${esc(a.ergebnis)}</div>` : ""}
-      ${a.erledigt ? "" : `<div class="knoepfe"><button class="knopf" data-weg="${esc(a.id)}">Zurückziehen</button></div>`}</div>`).join("");
-  ziel.querySelectorAll("[data-weg]").forEach(b => b.onclick = async () => {
-    const { data: weg, error: e } = await sb.from("haus_auftraege").delete().eq("id", b.dataset.weg).is("erledigt", null).select("id");
-    toast(e ? "Ging nicht: " + e.message : weg?.length ? "Zurückgezogen." : "Zu spät, der PC hat es schon erledigt."); auftraegeListe();
-  });
-}
-
-// Sprünge vom App-Symbol (lange drücken): ?ansicht=auftrag oder ?filter=wartet
-(() => {
-  const q = new URLSearchParams(location.search);
-  const v = q.get("ansicht"); if (v && ["agenten", "prs", "besprechung", "zahlen", "auftrag"].includes(v)) {
-    ansicht = v; document.querySelectorAll("nav.unten [data-ansicht]").forEach(x => x.classList.toggle("an", x.dataset.ansicht === v)); }
-  if (q.get("filter") === "wartet") filter = "wartet";
-})();
-// Als App installierbar: eigener Service Worker nur für das Haus
-if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("haus-sw.js", { scope: "./haus" }).catch(() => {}));
-let installHinweis = null;
-const alsApp = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-const installKnoepfe = () => ["#installieren", "#installieren2"].map(x => $(x));
-addEventListener("beforeinstallprompt", e => { e.preventDefault(); installHinweis = e; if (!alsApp) installKnoepfe().forEach(k => k.hidden = false); });
-installKnoepfe().forEach(k => k.onclick = async () => { if (!installHinweis) return; installHinweis.prompt(); await installHinweis.userChoice; installHinweis = null; installKnoepfe().forEach(x => x.hidden = true); });
-addEventListener("appinstalled", () => { installKnoepfe().forEach(x => x.hidden = true); toast("Installiert. Das Haus liegt jetzt auf deinem Startbildschirm."); });
-addEventListener("online", () => { if (!$("#app").hidden) laden(); });
-
-start();
-</script>
+<script src="haus/spiegel.js"></script>
+<script type="module" src="haus/3d/ui.js"></script>
+<script type="module" src="haus/3d/haus.js"></script>
+<script src="haus/blatt.js" defer></script>
 </body>
 </html>

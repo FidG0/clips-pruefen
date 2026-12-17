@@ -1,8 +1,16 @@
 // 17.12.2026: Service Worker nur für das Agenten-Haus (Scope ./haus), damit es als eigene App installierbar ist
 // und ohne Netz die Hülle startet. Immer zuerst das Netz, Cache nur als Rückfall.
 // Supabase (andere Herkunft) und alles außer GET geht unverändert durch, Daten werden hier NIE gecacht.
-const CACHE = "agenten-haus-v2";
-const SCHALE = ["haus.html", "haus/manifest.webmanifest", "haus/vendor/supabase-2.45.4.js",
+const CACHE = "agenten-haus-v3";
+const SCHALE = ["haus.html", "haus/manifest.webmanifest", "haus/vendor/supabase-2.45.4.js", "haus/spiegel.js", "haus/blatt.js", "haus/handy.css",
+  "haus/3d/haus.js", "haus/3d/ui.js", "haus/3d/haus.css", "haus/3d/vendor/three/build/three.module.js",
+  "haus/3d/vendor/three/examples/jsm/controls/OrbitControls.js", "haus/3d/vendor/three/examples/jsm/renderers/CSS2DRenderer.js",
+  "haus/3d/vendor/three/examples/jsm/postprocessing/EffectComposer.js", "haus/3d/vendor/three/examples/jsm/postprocessing/RenderPass.js",
+  "haus/3d/vendor/three/examples/jsm/postprocessing/UnrealBloomPass.js", "haus/3d/vendor/three/examples/jsm/postprocessing/OutputPass.js",
+  "haus/3d/vendor/three/examples/jsm/postprocessing/ShaderPass.js", "haus/3d/vendor/three/examples/jsm/postprocessing/MaskPass.js",
+  "haus/3d/vendor/three/examples/jsm/postprocessing/Pass.js", "haus/3d/vendor/three/examples/jsm/shaders/CopyShader.js",
+  "haus/3d/vendor/three/examples/jsm/shaders/LuminosityHighPassShader.js", "haus/3d/vendor/three/examples/jsm/shaders/OutputShader.js",
+  "haus/3d/vendor/three/examples/jsm/utils/BufferGeometryUtils.js",
   "haus/icons/haus-192.png", "haus/icons/haus-512.png", "haus/icons/haus-maskable-192.png", "haus/icons/haus-180.png"];
 
 self.addEventListener("install", e => {
