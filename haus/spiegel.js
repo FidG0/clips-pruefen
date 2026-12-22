@@ -138,8 +138,8 @@
       const [name, titel] = String(e.fuer || "").split(" · ");
       return { agent: "spiegel" + i, name: name || "Agent", titel: titel || abschnitte[0]?.[1] || "", abschnitte, link: e.link };
     });
-    return { funde, zahl, entwuerfe, prs_offen: (S.stand.prs?.liste || []).filter(p => !p.entwurf).length, punkte_zahl: {},
-      schalter: { masterprompts_ki: false }, quellen_fehler: S.pcAn ? [] : ["Stand vom PC von " + new Date(S.letzter || Date.now()).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + ", ohne PC nicht frischer. Schärfen mit ChatGPT geht nur am PC."] };
+    return { tisch: b.tisch, funde, zahl, entwuerfe, prs_offen: (S.stand.prs?.liste || []).filter(p => !p.entwurf).length, punkte_zahl: {},
+      schalter: { masterprompts_ki: false, beschluesse: !!b.tisch }, quellen_fehler: S.pcAn ? [] : ["Stand vom PC von " + new Date(S.letzter || Date.now()).toLocaleString("de-DE", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + ", ohne PC nicht frischer. Schärfen mit ChatGPT geht nur am PC."] };
   }
   async function anAlle(text) {
     if (!S.angemeldet) return { ok: false, fehler: "Bitte erst anmelden." };

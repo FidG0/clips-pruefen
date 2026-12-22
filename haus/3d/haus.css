@@ -388,6 +388,29 @@ h4::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.08)}
 .pr-frage p{margin:8px 0 0}.pr-frage p.nein,.pr-frage.nein{color:#ffb4a8}.pr-frage p.jaa{color:#7fe9b2;margin:0}
 .pr-frage-knoepfe{display:flex;gap:8px;margin:10px 0 0}
 .pr-frage-knoepfe .knopf[disabled]{opacity:.45;cursor:not-allowed}
+/* Besprechung v3 (22.12.): Beschlüsse je Thread */
+.bsl-zahlen{display:flex;gap:7px;margin:2px 0 4px}
+.bsl-zahl{flex:1;padding:10px 6px 9px;border-radius:14px;text-align:center;background:rgba(255,255,255,.05);border:1px solid var(--bf,rgba(255,255,255,.1))}
+.bsl-zahl b{display:block;font-size:26px;font-weight:800;line-height:1;color:var(--bt)}
+.bsl-zahl span{display:block;margin-top:4px;font-size:11.5px;font-weight:600}
+.b-braucht_dich{--bt:#ffb3ba;--bf:rgba(255,93,108,.45);--bg:rgba(255,93,108,.2)}
+.b-fortfuehren{--bt:#9fd0ff;--bf:rgba(90,169,255,.45);--bg:rgba(90,169,255,.2)}
+.b-abschliessen{--bt:#7cf0b5;--bf:rgba(62,224,143,.4);--bg:rgba(62,224,143,.17)}
+.b-nachsehen{--bt:#ffd97a;--bf:rgba(255,200,69,.4);--bg:rgba(255,200,69,.16)}
+.bsl{margin-bottom:9px;padding:11px 12px;border-radius:15px;background:rgba(255,255,255,.05);border:1px solid var(--bf)}
+.bsl-kopf{display:flex;align-items:center;gap:8px}
+.bsl-marke{padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:var(--bg);color:var(--bt)}
+.bsl-wer{font-size:12px;color:var(--leise)}
+.bsl-titel{margin-top:7px;font-size:14px;font-weight:650;line-height:1.3}
+.bsl-bericht{margin-top:4px;font-size:12.5px;line-height:1.42;color:#e4e0f6}
+.bsl-grund{margin-top:4px;font-size:12px;line-height:1.4;color:var(--leise)}
+.bsl .aktionen{margin:9px 0 0}
+.bsl .knopf.gewaehlt{background:var(--bg);border-color:var(--bf);color:#fff}
+.bsl-los{width:100%;margin:3px 0 6px;justify-content:center;text-align:center}
+.blase.meeting{z-index:9999!important}
+.bsl-auto{margin:0 0 10px;text-align:center}
+.bsl-lehre{margin-bottom:6px;padding:9px 11px;border-radius:12px;background:rgba(167,150,255,.09);font-size:12.5px;line-height:1.42}
+.bsl-lehre b{margin-right:7px;color:#cfc6ff}
 /* Besprechung v2 (17.12.) */
 .bsp-held{display:flex;align-items:center;gap:12px;margin:2px 0 12px;padding:14px 16px;border-radius:16px;border:1px solid rgba(255,255,255,.1)}
 .bsp-held b{font-size:34px;font-weight:800;line-height:1}

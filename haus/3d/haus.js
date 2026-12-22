@@ -1436,7 +1436,10 @@ const knopf = document.getElementById('meeting');
 knopf.onclick = () => {
   Ton.start();
   if (meeting) return meetingEnde();
-  const reihe = daten.agenten.filter(a => a.lebt && a.zustand !== 'fertig').slice(0, 10).map(a => a.id);
+  // v3: fertige Threads sitzen mit am Tisch und sind zuerst dran. Je Thread eine Figur, keine Codex-Einzelprüfungen.
+  const gesehen = new Set(), proThread = daten.agenten.filter(a => a.art === 'claude').sort((x, y) => (y.lebt ? 1 : 0) - (x.lebt ? 1 : 0) || y.letzte - x.letzte)
+    .filter(a => { const k = a.thread || a.id; if (gesehen.has(k)) return false; gesehen.add(k); return true; });
+  const reihe = [...proThread.filter(a => a.zustand === 'fertig').slice(0, 6), ...proThread.filter(a => a.zustand !== 'fertig')].slice(0, 10).map(a => a.id);
   if (!reihe.length) { protokoll = null; zeigeProtokoll(); protokollHolen(); return; }
   for (const k of Object.keys(abgeholtAlle)) delete abgeholtAlle[k];
   meeting = { reihe, index: -1, naechste: uhr.elapsedTime + 5 };
@@ -1489,6 +1492,54 @@ function zeigePrompt(e, erg) {
   erg.append(ak);
 }
 let protokoll = null;
+const BESCHLUSS = { braucht_dich: ['Braucht dich', '!'], fortfuehren: ['Geht weiter', '▶'], abschliessen: ['Kann zu', '✓'], nachsehen: ['Nachsehen', '?'], laeuft: ['Läuft', '•'] };
+const threadVon = id => ((protokoll && protokoll.tisch && protokoll.tisch.threads) || []).find(g => g.agenten.includes(id));
+const beschlussVon = g => g.beschluss;
+function tischBlock(box, tisch) {
+  if (tisch.fehler) { box.append(el('div', 'aus-hinweis', 'Beschlüsse gingen nicht: ' + tisch.fehler)); return; }
+  const fertigGegeben = tisch.threads.filter(g => g.gegeben && g.beschluss !== 'laeuft'), offen = tisch.threads.filter(g => g.beschluss !== 'laeuft' && !g.gegeben), laufend = tisch.threads.filter(g => g.beschluss === 'laeuft');
+  const zahl = k => offen.filter(g => beschlussVon(g) === k).length;
+  const kopf = el('div', 'bsl-zahlen');
+  for (const k of ['braucht_dich', 'fortfuehren', 'abschliessen', 'nachsehen']) { if (k === 'nachsehen' && !zahl(k)) continue; const c = el('div', 'bsl-zahl b-' + k); c.append(el('b', null, String(zahl(k))), el('span', null, BESCHLUSS[k][0])); kopf.append(c); }
+  box.append(kopf, el('h4', null, 'Beschlüsse'));
+  if (!offen.length) box.append(el('div', 'p-unter', 'Alles beschlossen und weitergegeben.'));
+  for (const g of offen) {
+    const b = beschlussVon(g), d = el('div', 'bsl b-' + b), t = el('div', 'bsl-kopf');
+    t.append(el('span', 'bsl-marke', BESCHLUSS[b][0]), el('span', 'bsl-wer', (g.namen[0] || 'Agent') + ' · ' + g.projekt));
+    d.append(t, el('div', 'bsl-titel', g.titel)); if (g.kurz) d.append(el('div', 'bsl-bericht', g.kurz));
+    d.append(el('div', 'bsl-grund', 'Warum: ' + (g.von_marvin ? 'von dir so entschieden' : g.grund) + (g.weitergebbar || b === 'braucht_dich' ? '' : '. Einzelne Sitzung ohne Projekt, bitte selbst ansehen.')));
+    const ak = el('div', 'aktionen');
+    if (g.weitergebbar && !window.__handy) for (const [k, txt] of [['abschliessen', 'Abschließen'], ['fortfuehren', 'Weitermachen']]) {
+      const kn = el('button', 'knopf' + (b === k ? ' gewaehlt' : ''), txt); kn.setAttribute('aria-pressed', String(b === k));
+      kn.onclick = async () => {
+        Ton.klick(); kn.disabled = true; const r = await post('/api/beschluss', { thread: g.id, beschluss: k });
+        if (r.ok) { g.beschluss = k; g.von_marvin = true; zeigeProtokoll(); } else { kn.disabled = false; kn.textContent = r.fehler || 'Ging nicht'; }
+      }; ak.append(kn);
+    }
+    if (sicherLink(g.link)) linkKnopf(ak, b === 'braucht_dich' ? 'Antworten' : 'Ansehen', g.link, b === 'braucht_dich');
+    d.append(ak); box.append(d);
+  }
+  const an = protokoll.schalter && protokoll.schalter.beschluesse_eintragen, n = offen.filter(g => g.weitergebbar && ['abschliessen', 'fortfuehren', 'nachsehen'].includes(beschlussVon(g))).length;
+  if (n && window.__handy) box.append(el('div', 'bsl-grund bsl-auto', 'Geht von allein raus, täglich um ' + tisch.zeiten.map(z => z.replace(/^0/, '')).join(' und ') + '. Umstellen kannst du am PC.'));
+  else if (n) { const k = el('button', 'knopf haupt bsl-los', n + (n === 1 ? ' Beschluss' : ' Beschlüsse') + ' jetzt weitergeben'); k.disabled = !an;
+    k.onclick = async () => {
+      Ton.klick(); k.disabled = true; const r = await post('/api/beschluesse_geben', {});
+      if (r.ok) { for (const g of offen) if (g.weitergebbar && g.beschluss !== 'braucht_dich') g.gegeben = Date.now() / 1000; zeigeProtokoll(); } else { k.disabled = false; k.textContent = r.fehler || 'Ging nicht'; }
+    }; box.append(k);
+    if (an) box.append(el('div', 'bsl-grund bsl-auto', 'Geht sonst von allein raus, täglich um ' + tisch.zeiten.map(z => z.replace(/^0/, '')).join(' und ') + '.')); }
+  if (fertigGegeben.length) { const d = el('details', 'bsp-spaeter'); d.append(el('summary', null, 'Schon weitergegeben (' + fertigGegeben.length + ')')); for (const g of fertigGegeben) d.append(el('div', 'bsl-lehre', BESCHLUSS[g.beschluss][0] + ': ' + g.titel)); box.append(d); }
+  if (tisch.gemeinsam.length) {
+    box.append(el('h4', null, 'Müssen sich absprechen'));
+    for (const x of tisch.gemeinsam) box.append(el('div', 'bsl-lehre', x.threads.map(id => (tisch.threads.find(g => g.id === id) || {}).titel || 'Thread').join(' und ') + ' ändern beide „' + x.datei + '“.'));
+  }
+  if (tisch.lehren.length) {
+    box.append(el('h4', null, 'Neu gelernt, gilt für alle'));
+    const zeile = x => { const z = el('div', 'bsl-lehre'); z.append(el('b', null, x.von === 'alle' ? 'Alle' : x.von), document.createTextNode(x.text)); return z; };
+    const neu = tisch.lehren.slice().reverse(); for (const x of neu.slice(0, 3)) box.append(zeile(x));
+    if (neu.length > 3) { const d = el('details', 'bsp-spaeter'); d.append(el('summary', null, 'Weitere ' + (neu.length - 3) + ' Lehren seit gestern')); for (const x of neu.slice(3)) d.append(zeile(x)); box.append(d); }
+  }
+  if (laufend.length) { const d = el('details', 'bsp-spaeter'); d.append(el('summary', null, laufend.length + ' arbeiten gerade, kein Beschluss nötig')); for (const g of laufend) d.append(el('div', 'bsl-lehre', g.titel)); box.append(d); }
+}
 const FUND_ZEICHEN = { wartet: '!', pr: '⇅', vergessen: '?', liegt: '…', lang: '⏱', veraltet: '⌛', doppelt: '≡' };
 function zeigeProtokoll() {
   gewaehlterRaum = 'protokoll'; gewaehlt = null;
@@ -1507,6 +1558,7 @@ function zeigeProtokoll() {
   const z = protokoll.zahl || {}, pz = protokoll.punkte_zahl || {};
   const dran = (protokoll.funde || []).filter(f => f.art === 'wartet' || f.art === 'pr');
   const spaeter = (protokoll.funde || []).filter(f => f.art !== 'wartet' && f.art !== 'pr');
+  if (protokoll.tisch) tischBlock(box, protokoll.tisch);
   const held = el('div', 'bsp-held' + (dran.length ? ' rot' : ' gruen'));
   held.append(el('b', null, dran.length ? String(dran.length) : '✓'), el('span', null, dran.length ? (dran.length === 1 ? 'Sache braucht dich' : 'Sachen brauchen dich') : 'Nichts wartet auf dich'));
   box.append(held);
@@ -1620,7 +1672,9 @@ function meetingSchritt(t) {
   const zuletzt = (a.ereignisse || []).filter(e => e.art === 'sagt').slice(-1)[0];
   f.blase.className = 'blase meeting'; f.blase.replaceChildren();
   const zeile = (k, v) => { const b = document.createElement('b'); b.textContent = k; f.blase.append(b, document.createTextNode(v)); };
-  zeile('Zuletzt', zuletzt ? glatt(zuletzt.text).slice(0, 110) : 'noch nichts berichtet'); zeile('Jetzt', a.jetzt || 'denkt nach'); zeile('Blocker', a.zustand === 'braucht_dich' ? 'wartet auf dich' : 'keiner');
+  const tg = threadVon(a.id), tb = tg && beschlussVon(tg);
+  if (tg && tb !== 'laeuft') { zeile('Ergebnis', tg.kurz ? tg.kurz.slice(0, 120) : 'kein Bericht'); zeile('Vorschlag', BESCHLUSS[tb][0] + ', ' + tg.grund.slice(0, 90)); }
+  else zeile('Zuletzt', zuletzt ? glatt(zuletzt.text).slice(0, 110) : 'noch nichts berichtet'); if (!tg || tb === 'laeuft') zeile('Jetzt', a.jetzt || 'denkt nach'); if (!tg || tb === 'laeuft') zeile('Blocker', a.zustand === 'braucht_dich' ? 'wartet auf dich' : 'keiner');
   f.blaseObj.visible = true; meeting.sprecher = a.id; meeting.naechste = t + 5.5; Ton.kling(1046, 0.05, 0.6);
 }
 
