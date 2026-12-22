@@ -233,7 +233,7 @@ async function zeige() {
     const zeile = g => `<div class="zeile"><span><b style="color:${farbe[g.status] || "var(--leise)"}">${esc(g.status)}</b> ${esc({ tiktok: "TikTok", youtube: "YouTube", instagram: "Insta" }[g.plattform || "tiktok"] || g.plattform)} · ${esc(g.titel)}${g.fehler ? "<br><small style='color:var(--rot)'>" + esc(g.fehler) + "</small>" : ""}${g.hinweis ? "<br><small style='color:var(--gelb)'>" + esc(g.hinweis) + "</small>" : ""}</span><span>${esc(g.slot_lokal)}${g.status === "geplant" && g.karte_id ? ` <button class="klein" data-h2raus="${esc(g.karte_id)}" data-h2plat="${esc(g.plattform || "tiktok")}" title="Diesen Post aus dem Plan nehmen">×</button>` : ""}</span></div>`;
     const kommend = (po.geplant || []).filter(g => !["gesendet", "storniert"].includes(g.status)).slice(-20).reverse();
     const gesendet = (po.geplant || []).filter(g => g.status === "gesendet").slice(-10).reverse();
-    ziel.innerHTML = `<div class="karte"><b>Modus:</b> ${po.modus === "live" ? "<span style='color:var(--gruen)'>live (Buffer)</span>" : "Probelauf, es wird nichts gepostet"}
+    ziel.innerHTML = `<div class="karte"><b>Posten ist aus.</b> Es geht nichts mehr raus, die Liste ist nur zum Nachsehen.
         ${po.letzter_lauf ? "<br><small style='color:var(--leise)'>Letzter Lauf: " + new Date(po.letzter_lauf).toLocaleString("de-DE") + "</small>" : ""}</div>`
       + ((po.probelauf || []).length ? `<h3>Würde geplant (Probelauf)</h3>` + po.probelauf.map(zeile).join("") : "")
       + ((po.gesperrt || []).length ? `<h3>Gesperrt (wird alle 15 Min neu geprüft)</h3>` + po.gesperrt.map(g => `<div class="zeile"><span>${esc(g.titel)}<br><small style="color:var(--rot)">${esc(g.grund)}</small></span><span></span></div>`).join("") : "")
@@ -792,6 +792,7 @@ function blaettern(r) {
 }
 async function entscheide(aktion) {
   const k = queue[0]; if (!k || entscheide.laeuft) return;
+  if (aktion === "posten") return toast("Posten von Stream-Clips ist aus.");   // 22.12.: keine Stream-Clips mehr
   if (aktion === "posten" && sperrgrund(k)) return toast("Posten gesperrt: " + sperrgrund(k));
   if ((aktion === "behalten" || aktion === "posten") && jaGrundHandy(k)) return toast(jaGrundHandy(k));
   const notiz = $("#notiz").value.trim(), titel = $("#neuerTitel").value.trim();
