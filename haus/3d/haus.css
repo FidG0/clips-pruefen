@@ -250,6 +250,7 @@ h4::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.08)}
 .zeitleiste li::before{content:"";position:absolute;left:-20px;top:5px;width:10px;height:10px;border-radius:50%;background:#5b6378;border:2px solid #1a1830}
 .zeitleiste li.werkzeug::before{background:var(--blau)}.zeitleiste li.sagt::before{background:var(--gruen)}.zeitleiste li.auftrag::before{background:var(--gelb)}
 .zeitleiste .wz{margin-right:6px;padding:1px 6px;border-radius:6px;background:rgba(167,150,255,.16);color:#d2c9ff;font:11.5px ui-monospace,Consolas,monospace}
+#panel::before,#panel::after{display:none}#panel{outline:1px solid rgba(255,255,255,.16);outline-offset:-1px}
 .zeitleiste time{display:block;font-size:11px;color:var(--ganz-leise)}
 .zeitleiste .zitat{display:block;margin:3px 0 1px;padding-left:8px;border-left:2px solid rgba(167,150,255,.35);color:#c3c9e0;font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}
 .unter{display:flex;gap:8px;align-items:center;margin-bottom:6px;font-size:13px}
