@@ -12,8 +12,8 @@ const farbe = key => { const r = (H().RAEUME || []).find(x => x.key === key); re
 // ---------------------------------------------------------------- Zahlen
 const zahlKurz = n => {
   n = +n || 0;
-  if (n >= 1e9) return (n / 1e9).toFixed(n >= 1e10 ? 0 : 1).replace('.', ',') + ' Mrd';
-  if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.', ',') + ' Mio';
+  if (n >= 999.5e6) return (n / 1e9).toFixed(n >= 1e10 ? 0 : 1).replace('.', ',') + ' Mrd';
+  if (n >= 999500) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.', ',') + ' Mio';
   if (n >= 1e3) return Math.round(n / 1e3) + ' Tsd';
   return String(n);
 };
@@ -29,6 +29,7 @@ function vorWann(iso) {
 // ---------------------------------------------------------------- Liquid Glass: Lichtbrechung am Rand
 // Je Glas-Teil eine Verschiebungskarte (Rand stark, Mitte ruhig, wie dickes gebogenes Glas) als SVG-Filter
 // in backdrop-filter. ?glas=aus schaltet ab (Messung), ?glas=matt nur Milchglas ohne Brechung.
+const BRICHT = /Chrome\//.test(navigator.userAgent);   // nur Chromium kann Verschiebung im Hintergrund, sonst bleibt das Milchglas
 const GLAS = P.get('glas') || (matchMedia('(prefers-reduced-transparency: reduce)').matches ? 'matt' : 'an');
 document.documentElement.dataset.glas = GLAS;
 const filterBox = (() => { const s = sv('svg', { width: 0, height: 0, 'aria-hidden': 'true' }); s.style.position = 'absolute'; document.body.append(s); return s; })();
@@ -51,7 +52,7 @@ function karte(w, h, r, rand) {
 function glasFilter(e) {
   // Lichtbrechung kostet je Fläche viel (gemessen 15.12.: alle Flächen 50 statt 73 Bilder/s),
   // darum nur auf kleinen Flächen (Kopfleiste, Kameraknöpfe), ?glas=voll schaltet sie überall an.
-  if ((GLAS !== 'an' && GLAS !== 'voll') || e.dataset.brechung === '0') return;
+  if (!BRICHT || (GLAS !== 'an' && GLAS !== 'voll') || e.dataset.brechung === '0') return;
   if (GLAS === 'an' && !e.matches('#kopf, #kamera-knoepfe')) return;
   const id = 'glas' + (++glasNr), f = sv('filter', { id, x: 0, y: 0, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' });
   const bild = sv('feImage', { result: 'karte', preserveAspectRatio: 'none', x: 0, y: 0 });
@@ -68,7 +69,7 @@ function glasFilter(e) {
     f.setAttribute('width', w); f.setAttribute('height', h);
     e.style.setProperty('--brechung', `url(#${id})`); e.classList.add('bricht');
   };
-  new ResizeObserver(() => requestAnimationFrame(neu)).observe(e); neu();
+  let warte = 0; new ResizeObserver(() => { clearTimeout(warte); warte = setTimeout(neu, 120); }).observe(e); neu();   // erst rechnen, wenn das Ziehen steht
 }
 
 // ---------------------------------------------------------------- Aufziehbare Teile (drücken oder ziehen)
@@ -264,14 +265,14 @@ function verbrauch() {
   if (!t || t.laedt) { box.append(el('div', 'stat-lade', 'Zähle Tokens aus den Protokollen …')); return; }
   if (t.fehler) { box.append(el('div', 'stat-lade', 'Die Protokolle sind gerade nicht lesbar. Neuer Versuch in 20 Sekunden.')); return; }
   const kurz = $('stat-kurz'); if (kurz) kurz.textContent = zahlKurz(t.neu_heute) + ' heute';
-  const v = t.verlauf || [], gestern = v.length > 1 ? v[v.length - 2].neu || 0 : 0;
+  const v = t.verlauf || [], gleich = t.gestern_bis_jetzt !== undefined, gestern = gleich ? t.gestern_bis_jetzt : v.length > 1 ? v[v.length - 2].neu || 0 : 0;
   const nun = new Date(), proStunde = (t.neu_heute || 0) / Math.max(1, nun.getHours() + nun.getMinutes() / 60);
   // Kopfzahl: neu verarbeitet ist die ehrliche Zahl, der Zwischenspeicher steht daneben
   const kopf = el('div', 'stat-kopf');
   const gross = el('div', 'stat-gross'); gross.append(el('b', null, zahlKurz(t.neu_heute)), el('span', null, 'Tokens heute'));
   const neben = el('div', 'stat-neben');
   neben.append(el('span', null, 'plus ' + zahlKurz((t.summe_heute || 0) - (t.neu_heute || 0)) + ' aus dem Zwischenspeicher'));
-  if (gestern) { const d = (t.neu_heute - gestern) / gestern; neben.append(el('span', d > 0 ? 'mehr' : 'weniger', (d > 0 ? '+' : '') + Math.round(d * 100) + ' % zu gestern (ganzer Tag)')); }
+  if (gestern >= 500000) { const d = (t.neu_heute - gestern) / gestern; neben.append(el('span', d > 0 ? 'mehr' : 'weniger', (d > 0 ? '+' : '') + Math.round(d * 100) + (gleich ? ' % zu gestern um diese Zeit' : ' % zu gestern (ganzer Tag)'))); }
   kopf.append(gross, neben); box.append(kopf);
   box.append(abschnitt('Heute je Stunde', 'Schnitt ' + zahlKurz(proStunde) + ' pro Stunde'), stundenKurve(t));
   box.append(abschnitt('Letzte 7 Tage', 'nach Modell'), tageKurve(t));
