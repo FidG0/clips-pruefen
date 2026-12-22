@@ -647,6 +647,7 @@ function fertigAnzeigen(c) {
   b.classList.toggle("gesperrt", !!g); b.setAttribute("aria-disabled", String(!!g)); b.title = g;
 }
 async function postenFertig(c, wahl, knopf) {
+  return toast("Posten von Stream-Clips ist aus.");   // 22.12.: keine Stream-Clips mehr
   if (sperrgrund(c)) return toast("Posten gesperrt: " + sperrgrund(c));
   const fg = jaGrundFertig(c); if (fg) return toast(fg);
   const texte = await textVorschau(c, wahl);   // ersetzt das alte confirm: erst Text prüfen, dann bewusst posten
