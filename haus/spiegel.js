@@ -120,6 +120,8 @@
         link: a.link || "", link_projekt: a.link_projekt || "",
         rolle: a.leitung ? "teamleitung" : "mitarbeiter", unter_agenten: [],
         ereignisse: a.letzter_schritt ? [{ zeit: a.zeit, art: "werkzeug", werkzeug: "", text: a.letzter_schritt }] : [],
+        // 22.12.: echter Live-Verlauf vom PC (letzte Schritte, Nachrichten mit Inhalt)
+        taten: Array.isArray(a.taten) && a.taten.length ? a.taten.map(t => ({ ...t, laeuft: zustand === "arbeitet" && !!t.laeuft })) : undefined,
       });
     }
     const zaehler = {}; for (const a of agenten) zaehler[a.zustand] = (zaehler[a.zustand] || 0) + 1;

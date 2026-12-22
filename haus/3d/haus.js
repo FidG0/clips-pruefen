@@ -1327,7 +1327,7 @@ function jetztBox(a) {
 }
 function verlaufListe(a) {
   const frag = document.createDocumentFragment(), h = el('h4', null, 'Live-Verlauf');
-  const taten = a.taten || (a.ereignisse || []).filter(e => e.art === 'werkzeug').map(e => ({ zeit: e.zeit, text: e.text, n: 1 }));
+  const taten = a.taten || (a.ereignisse || []).filter(e => e.art === 'werkzeug').map(e => ({ zeit: e.zeit, text: e.text, inhalt: e.inhalt, n: 1 }));
   const neuste = taten.length ? alterS(taten[taten.length - 1].zeit) : Infinity, live = neuste < LIVE_S || taten.some(t => t.laeuft);
   const marke = el('span', 'p-unter', live ? ' · live' : taten.length ? ' · zuletzt ' + vorText(neuste) : '');
   marke.style.cssText = 'font-weight:400;margin-left:4px;' + (live ? 'color:#7ee0a8' : ''); h.append(marke);
@@ -1338,6 +1338,7 @@ function verlaufListe(a) {
     const zeit = el('time', null, (t.laeuft ? 'läuft gerade' + (s >= 20 ? ', seit ' + vorText(s).replace(/^vor /, '') : '') : vorText(s)) + ' · ' + uhrzeit(t.zeit));
     zeit.title = t.von && t.von !== t.zeit ? 'von ' + uhrzeit(t.von) + ' bis ' + uhrzeit(t.zeit) : uhrzeit(t.zeit);
     if (t.laeuft) zeit.style.color = '#7ee0a8'; else if (s >= LIVE_S) li.style.opacity = '.6';
+    if (t.inhalt) li.append(el('span', 'zitat', '„' + glatt(t.inhalt) + '“'));   // 22.12.: worum es in der Nachricht geht
     li.append(zeit); ul.append(li);
   }
   frag.append(h, ul); return frag;
