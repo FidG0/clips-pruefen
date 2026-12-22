@@ -1337,7 +1337,7 @@ function verlaufListe(a) {
     const s = alterS(t.zeit), li = el('li', 'werkzeug', glatt(t.text) + (t.n > 1 ? ' (' + t.n + '×)' : ''));
     const zeit = el('time', null, (t.laeuft ? 'läuft gerade' + (s >= 20 ? ', seit ' + vorText(s).replace(/^vor /, '') : '') : vorText(s)) + ' · ' + uhrzeit(t.zeit));
     zeit.title = t.von && t.von !== t.zeit ? 'von ' + uhrzeit(t.von) + ' bis ' + uhrzeit(t.zeit) : uhrzeit(t.zeit);
-    if (t.laeuft) zeit.style.color = '#7ee0a8'; else if (s >= LIVE_S) li.style.opacity = '.6';
+    if (t.laeuft) zeit.style.color = '#7ee0a8'; else if (s >= LIVE_S) li.style.opacity = '.85';
     if (t.inhalt) li.append(el('span', 'zitat', '„' + glatt(t.inhalt) + '“'));   // 22.12.: worum es in der Nachricht geht
     li.append(zeit); ul.append(li);
   }
