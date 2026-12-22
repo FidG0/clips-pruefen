@@ -1526,7 +1526,7 @@ function tischBlock(box, tisch) {
     const b = beschlussVon(g), d = el('div', 'bsl b-' + b), t = el('div', 'bsl-kopf');
     t.append(el('span', 'bsl-marke', BESCHLUSS[b][0]), el('span', 'bsl-wer', (g.namen[0] || 'Agent') + ' · ' + g.projekt));
     d.append(t, el('div', 'bsl-titel', g.titel)); if (g.kurz) d.append(el('div', 'bsl-bericht', g.kurz));
-    d.append(el('div', 'bsl-grund', 'Warum: ' + (g.von_marvin ? 'von dir so entschieden' : g.grund) + (g.weitergebbar || b === 'braucht_dich' ? '' : '. Einzelne Sitzung ohne Projekt, bitte selbst ansehen.')));
+    d.append(el('div', 'bsl-grund', (b === 'braucht_dich' && !g.von_marvin ? 'Zu tun: ' : 'Warum: ') + (g.von_marvin ? 'von dir so entschieden' : g.grund) + (g.weitergebbar || b === 'braucht_dich' ? '' : '. Einzelne Sitzung ohne Projekt, bitte selbst ansehen.')));
     const ak = el('div', 'aktionen');
     if (g.weitergebbar && !window.__handy) for (const [k, txt] of [['abschliessen', 'Abschließen'], ['fortfuehren', 'Weitermachen']]) {
       const kn = el('button', 'knopf' + (b === k ? ' gewaehlt' : ''), txt); kn.setAttribute('aria-pressed', String(b === k));
@@ -1559,7 +1559,7 @@ function tischBlock(box, tisch) {
   }
   if (laufend.length) { const d = el('details', 'bsp-spaeter'); d.append(el('summary', null, laufend.length + ' arbeiten gerade, kein Beschluss nötig')); for (const g of laufend) d.append(el('div', 'bsl-lehre', g.titel)); box.append(d); }
 }
-const FUND_ZEICHEN = { wartet: '!', pr: '⇅', vergessen: '?', liegt: '…', lang: '⏱', veraltet: '⌛', doppelt: '≡' };
+const FUND_ZEICHEN = { wartet: '!', pr: '⇅', vergessen: '?', liegt: '…', lang: '⏱', veraltet: '⌛', doppelt: '≡', post: '✉', check: '☑' };
 function zeigeProtokoll() {
   gewaehlterRaum = 'protokoll'; gewaehlt = null;
   inhalt.replaceChildren();
@@ -1576,10 +1576,12 @@ function zeigeProtokoll() {
   // Besprechung v2 (17.12., Marvin: zu verwirrend): oben EINE Aussage, dann nur was dich braucht, Rest eingeklappt
   const z = protokoll.zahl || {}, pz = protokoll.punkte_zahl || {};
   const dran = (protokoll.funde || []).filter(f => f.art === 'wartet' || f.art === 'pr');
-  const spaeter = (protokoll.funde || []).filter(f => f.art !== 'wartet' && f.art !== 'pr');
+  const rest = (protokoll.funde || []).filter(f => f.art !== 'wartet' && f.art !== 'pr'), wichtig = rest.filter(f => f.wichtig >= 3), spaeter = rest.filter(f => !(f.wichtig >= 3));
+  // Threads, die oben unter „Braucht dich“ stehen, zählen mit. Sonst steht hier „Nichts wartet auf dich“, obwohl oben einer wartet.
+  const obenOffen = ((protokoll.tisch && protokoll.tisch.threads) || []).filter(g => g.beschluss === 'braucht_dich' && !g.gegeben && !dran.some(f => f.agent && g.agenten.includes(f.agent))).length, wartet = dran.length + obenOffen;
   if (protokoll.tisch) tischBlock(box, protokoll.tisch);
-  const held = el('div', 'bsp-held' + (dran.length ? ' rot' : ' gruen'));
-  held.append(el('b', null, dran.length ? String(dran.length) : '✓'), el('span', null, dran.length ? (dran.length === 1 ? 'Sache braucht dich' : 'Sachen brauchen dich') : 'Nichts wartet auf dich'));
+  const held = el('div', 'bsp-held' + (wartet ? ' rot' : ' gruen'));
+  held.append(el('b', null, wartet ? String(wartet) : '✓'), el('span', null, wartet ? (wartet === 1 ? 'Sache braucht dich' : 'Sachen brauchen dich') + (obenOffen ? ', ' + (dran.length ? obenOffen + ' davon ' : '') + 'oben bei den Beschlüssen' : '') : 'Nichts wartet auf dich'));
   box.append(held);
   const fundKarte = f => {
     const d = el('div', 'fund f-' + f.art), i = el('i', null, FUND_ZEICHEN[f.art] || '•'), t = el('div'), tt = el('div', 't', f.titel);
@@ -1588,12 +1590,13 @@ function zeigeProtokoll() {
     d.append(i, t); return d;
   };
   for (const f of dran) box.append(fundKarte(f));
+  if (wichtig.length) { box.append(el('h4', null, 'Wichtig, Claude kümmert sich')); for (const f of wichtig) box.append(fundKarte(f)); }
   if (spaeter.length) {
-    const d = el('details', 'bsp-spaeter'); d.append(el('summary', null, 'Später ansehen (' + spaeter.length + '): vergessen, liegt herum, veraltet'));
+    const d = el('details', 'bsp-spaeter'); d.append(el('summary', null, 'Später ansehen (' + spaeter.length + '): liegen geblieben, veraltet, Post'));
     for (const f of spaeter.slice(0, 12)) d.append(fundKarte(f));
     box.append(d);
   }
-  box.append(el('div', 'p-unter hinweis-klein', `Geprüft: ${daten.agenten.filter(a => a.lebt).length} Agenten, ${(daten.geister || []).length} Cloud-Threads, ${protokoll.prs_offen} Änderungen, ${(pz.Marvin || 0) + (pz.Claude || 0) + (pz.Codex || 0)} offene Punkte.`));
+  box.append(el('div', 'p-unter hinweis-klein', `Geprüft: ${daten.agenten.filter(a => a.lebt).length} Agenten, ${(daten.geister || []).length} Cloud-Threads, ${protokoll.prs_offen} Änderungen, ${(pz.Marvin || 0) + (pz.Claude || 0) + (pz.Codex || 0) + (pz.Chef || 0)} offene Punkte.`));
   const ki = protokoll.schalter && protokoll.schalter.masterprompts_ki;
   if ((protokoll.entwuerfe || []).length) box.append(el('h4', null, 'Nächster Auftrag je Agent (' + protokoll.entwuerfe.length + ')'), el('div', 'p-unter hinweis-klein', 'Aufklappen, prüfen, dann „Kopieren und hinspringen“ und im Thread einfügen.'));
   for (const e of protokoll.entwuerfe || []) {

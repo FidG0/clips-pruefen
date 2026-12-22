@@ -187,3 +187,4 @@ body:not(.angemeldet) #blatt, body:not(.angemeldet) #dock, body:not(.angemeldet)
 #blatt details.rot-liste li::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--rot); margin-right: 7px; }
 #blatt .entscheid { padding: 10px 0; border-top: 1px solid rgba(255,255,255,.08); font-size: 14px; }
 #blatt .entscheid:first-of-type { border-top: 0; padding-top: 2px; }
+#blatt .rot-liste summary { min-height:44px; padding:12px 0; }

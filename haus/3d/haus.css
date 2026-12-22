@@ -376,6 +376,11 @@ h4::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.08)}
   .schild span{font-size:9px;padding:0 4px;margin-left:5px}
   .geistschild{font-size:9.5px;padding:2px 7px}
   .hilfe-karte dl{grid-template-columns:1fr}
+  #panel .knopf,#panel .bsp-spaeter>summary,#panel .gesendet summary{min-height:44px}
+  #panel .bsp-spaeter>summary,#panel .gesendet summary{padding-top:13px;padding-bottom:13px}
+  #panel .aus-hinweis .knopf{padding:3px 12px}
+  #panel .bsl .aktionen{flex-wrap:nowrap}#panel .bsl .aktionen .knopf{flex:1 1 auto;justify-content:center;padding:7px 8px}
+  #panel-zu{top:8px;right:8px;width:44px;height:44px;border-radius:13px}
 }
 @media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation:none!important}}
 
