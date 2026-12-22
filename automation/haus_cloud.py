@@ -84,8 +84,9 @@ def entscheidungen_lesen(text, n=5):
     if not text or "## Entscheidungen des Chefs" not in text:
         return []
     teil = text.split("## Entscheidungen des Chefs", 1)[1].split("\n## ", 1)[0]
-    zeilen = [kurz(z[2:]) for z in teil.splitlines() if z.startswith("- ")]
-    return zeilen[-n:][::-1]
+    zeilen = [z[2:] for z in teil.splitlines() if re.match(r"^- \d{4}-\d\d-\d\d \d\d:\d\d \|", z)]
+    zeilen.sort(key=lambda z: z[:16], reverse=True)   # neueste zuerst, egal wie das Postfach sortiert ist
+    return [kurz(z) for z in zeilen[:n]]
 
 
 def prs_lesen(token):

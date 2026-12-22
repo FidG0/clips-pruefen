@@ -13,7 +13,7 @@
 #blatt-griff i { width: 44px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.35); }
 #blatt #inhalt { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 12px 10px; display: none; -webkit-overflow-scrolling: touch; }
 #blatt.offen #inhalt { display: block; }
-#reiter { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px; height: var(--reiter-h); }
+#reiter { flex: none; display: grid; grid-template-columns: repeat(6, 1fr); padding: 6px; height: var(--reiter-h); }
 #reiter button { background: none; border: 0; color: #c9cde0; font: inherit; font-size: 11.5px; font-weight: 600; padding: 6px 0 5px;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; position: relative; border-radius: 18px; min-height: 52px; }
 #reiter svg { width: 22px; height: 22px; }
@@ -167,3 +167,23 @@ body:not(.angemeldet) #blatt, body:not(.angemeldet) #dock, body:not(.angemeldet)
   #kamera-knoepfe { bottom: calc(var(--unten-frei) + 6px) !important; }
 }
 @media (max-width:400px){ #reiter button { font-size:10.5px; letter-spacing:-.1px; } }
+
+/* Reiter Projekte (Variante A, Marvin 22.12.): Chef-Karte und eine Karte je Projekt, Daten aus dem Cloud-Teil */
+#reiter button { font-size: 10.5px; }
+#blatt .proj-kopf { display: flex; align-items: center; gap: 12px; }
+#blatt .proj-symbol { width: 40px; height: 40px; border-radius: 12px; flex: none; display: grid; place-items: center; font-weight: 800; font-size: 18px;
+  color: var(--raum); background: color-mix(in srgb, var(--raum) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--raum) 30%, transparent); }
+#blatt .punkte { font-size: 26px; font-weight: 800; line-height: 1; white-space: nowrap; }
+#blatt .punkte small { font-size: 14px; font-weight: 600; color: var(--leise); }
+#blatt .segmente { display: flex; gap: 5px; margin: 12px 0 10px; }
+#blatt .segmente i { flex: 1; height: 6px; border-radius: 3px; background: var(--gruen); box-shadow: 0 0 6px rgba(62,224,143,.35); }
+#blatt .segmente i.rot { background: var(--rot); box-shadow: 0 0 6px rgba(255,79,100,.4); }
+#blatt .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+#blatt .chips .chip::before { display: none; }
+#blatt .chef-karte { border-color: rgba(155,116,255,.45); background: linear-gradient(145deg, rgba(155,116,255,.16), rgba(90,169,255,.06)); }
+#blatt details.rot-liste { margin-top: 10px; }
+#blatt details.rot-liste summary { cursor: pointer; color: var(--leise); font-size: 13px; }
+#blatt details.rot-liste li { font-size: 13px; margin: 6px 0 0 2px; list-style: none; }
+#blatt details.rot-liste li::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--rot); margin-right: 7px; }
+#blatt .entscheid { padding: 10px 0; border-top: 1px solid rgba(255,255,255,.08); font-size: 14px; }
+#blatt .entscheid:first-of-type { border-top: 0; padding-top: 2px; }

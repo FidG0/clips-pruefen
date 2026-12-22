@@ -41,8 +41,10 @@ class T(unittest.TestCase):
         self.assertEqual(h.entscheidungen_lesen("x"), [])
 
     def test_entscheidungen(self):
-        t = "## Entscheidungen des Chefs\n(x)\n- a\n- b\n## PRs\n- c"
-        self.assertEqual(h.entscheidungen_lesen(t), ["b", "a"])
+        # Neueste zuerst, egal ob das Postfach oben oder unten anhängt; Zeilen ohne Datum zählen nicht
+        t = ("## Entscheidungen des Chefs\n- 2026-12-21 18:50 | neu\n(x)\n- 2026-12-17 21:20 | alt\n"
+             "- 2026-12-20 07:50 | mitte\n- ohne Datum\n## PRs\n- 2026-12-22 00:00 | c")
+        self.assertEqual(h.entscheidungen_lesen(t), ["2026-12-21 18:50 | neu", "2026-12-20 07:50 | mitte", "2026-12-17 21:20 | alt"])
 
 
 if __name__ == "__main__":
