@@ -188,6 +188,53 @@ async function auftraegeListe() {
 }
 
 
+// ---------------- Reiter Projekte (Variante A, Marvin 22.12.2026) ----------------
+// Daten: Teil "cloud" (GitHub-Aktion haus-cloud.yml, alle 30 Min, läuft auch bei PC aus). Projektchat-Links aus Teil "projekte" vom PC.
+const PROJ = { Clips: ["#ff5fa2", "▶", "Krumm gebaut"], Roblox: ["#5aa9ff", "◆", "Element Legends · Kanone"], Klavier: ["#2fe0b5", "♪", "Abo-App"] };
+const REPO_PROJ = [[/clips-pruefen|clipwreck/i, "Clips"], [/klavier/i, "Klavier"], [/element|roblox|gehirn/i, "Roblox"]];
+const repoProjekt = r => { for (const [m, n] of REPO_PROJ) if (m.test(r || "")) return n; return "Sonstiges"; };
+const brauchtDich = c => (c?.projekte || []).reduce((n, p) => n + (p.fragen?.length || 0), 0);
+function zeigeProjekte() {
+  const c = stand.cloud;
+  const chats = stand.projekte?.liste || [];
+  const chatLink = name => sicherLink((chats.find(p => new RegExp(name, "i").test(p.name || "")) || {}).link);
+  let h = `<div class="klein" style="margin:0 2px 10px">Projekt-Stand ${esc(vor(c?._stand))}, kommt alle 30 Minuten aus dem Gehirn, auch bei PC aus.</div>`;
+  if (!c) { $("#inhalt").innerHTML = h + `<div class="leer">Noch kein Stand aus der Cloud da.</div>`; return; }
+  if (c.hinweis) h += `<div class="hinweis">${esc(c.hinweis)}</div>`;
+  const chef = (c.projekte || []).find(p => p.name === "Chef") || {};
+  const fragen = (c.projekte || []).flatMap(p => p.fragen || []);
+  const ents = c.chef_entscheidungen || [];
+  const zent = chatLink("zentrale|chef");
+  h += `<div class="glas karte chef-karte" style="--raum:#9b7bff"><div class="proj-kopf"><div class="proj-symbol">C</div>
+      <div style="flex:1;min-width:0"><div class="name">Chef</div><div class="klein">${chef.post_offen ?? 0} im Postfach</div><div class="klein">${esc((c.check_kopf || "Projekt-Check fehlt").replace(/^Projekt-Check /, "Check "))}</div></div>
+      ${fragen.length ? `<span class="chip s-rot">${fragen.length} Bitte${fragen.length > 1 ? "n" : ""}</span>` : `<span class="chip s-arbeitet">ruhig</span>`}</div>
+    ${ents[0] ? `<div style="margin-top:10px;font-size:14px"><span class="klein">Zuletzt entschieden ${esc(ents[0].slice(8, 10) + "." + ents[0].slice(5, 7) + ". " + ents[0].slice(11, 16))}</span><br>${esc(ents[0].split(" | ")[1] || ents[0])}</div>` : ""}
+    <div class="knoepfe">${zent ? `<a class="knopf haupt" href="${esc(zent)}">Zur Zentrale</a>` : ""}<button class="knopf" id="p-ents">Entscheidungen</button></div>
+    <div id="p-ents-liste" hidden>${ents.map(e => `<div class="entscheid"><span class="klein">${esc(e.slice(8, 10) + "." + e.slice(5, 7) + ". " + e.slice(11, 16))}</span><br>${esc(e.split(" | ")[1] || e)}</div>`).join("")}${fragen.map(f => `<div class="entscheid"><b style="color:var(--rot)">Bitte von ${esc(f.von)}:</b> ${esc(f.text)}</div>`).join("")}</div></div>`;
+  h += `<h2>Projekte</h2>`;
+  const prs = c.prs || [];
+  for (const p of (c.projekte || []).filter(p => p.name !== "Chef")) {
+    const [farbeP, sym, unter] = PROJ[p.name] || ["#a99bff", "•", ""];
+    const gesamt = p.gesamt || 0, gruen = p.gruen || 0;
+    const eigene = prs.filter(x => repoProjekt(x.repo) === p.name), alt = eigene.filter(x => x.alter_h > 24);
+    const link = chatLink(p.name);
+    h += `<div class="glas karte" style="--raum:${farbeP}"><div class="proj-kopf"><div class="proj-symbol">${sym}</div>
+        <div style="flex:1;min-width:0"><div class="name">${esc(p.name)}</div><div class="klein">${esc(unter)}</div></div>
+        <div class="punkte">${gesamt ? gruen : "?"}<small>/${gesamt || "?"}</small></div></div>
+      ${gesamt ? `<div class="segmente">${Array.from({ length: gesamt }, (_, i) => `<i class="${i < gruen ? "" : "rot"}"></i>`).join("")}</div>` : ""}
+      <div class="chips">
+        ${p.auftraege?.length ? `<span class="chip s-gelb">${p.auftraege.length} Auftr${p.auftraege.length > 1 ? "äge" : "ag"} offen</span>` : ""}
+        ${p.post_offen ? `<span class="chip s-fertig">${p.post_offen} Post</span>` : ""}
+        ${eigene.length ? `<span class="chip ${alt.length ? "s-rot" : "s-fertig"}">${eigene.length} Änderung${eigene.length > 1 ? "en" : ""}${alt.length ? ` · ${alt.length} > 24 h` : ""}</span>` : ""}
+        ${!p.auftraege?.length && !p.post_offen && !eigene.length ? `<span class="chip s-arbeitet">nichts offen</span>` : ""}
+      </div>
+      ${p.rot?.length ? `<details class="rot-liste"><summary>Was rot ist (${p.rot.length})</summary><ul style="padding:0;margin:0">${p.rot.map(r => `<li>${esc(r)}</li>`).join("")}</ul></details>` : ""}
+      ${link ? `<div class="knoepfe"><a class="knopf" href="${esc(link)}">Projektchat öffnen</a></div>` : ""}</div>`;
+  }
+  $("#inhalt").innerHTML = h;
+  $("#p-ents").onclick = () => { const l = $("#p-ents-liste"); l.hidden = !l.hidden; };
+}
+
 // ---------------- Blatt: auf, zu, Reiter ----------------
 const blatt = $("#blatt");
 function blattAuf(an) {
@@ -215,7 +262,7 @@ function imHausZeigen(a) {
   H.waehle?.(a.id);
 }
 function zeige() {
-  const f = { agenten: zeigeAgenten, prs: zeigePRs, besprechung: zeigeBesprechung, zahlen: zeigeZahlen, auftrag: zeigeAuftrag }[ansicht];
+  const f = { agenten: zeigeAgenten, projekte: zeigeProjekte, prs: zeigePRs, besprechung: zeigeBesprechung, zahlen: zeigeZahlen, auftrag: zeigeAuftrag }[ansicht];
   f();
 }
 // ---------------- Stand anzeigen ----------------
@@ -229,13 +276,14 @@ function aufStand(S) {
   lage.textContent = S.fehler ? "Stand nicht lesbar: " + S.fehler
     : S.offline ? `Kein Netz, gespeicherter Stand von ${uhr(wann)}`
     : !S.letzter ? (S.angemeldet ? "Noch kein Stand vom PC da" : "")
-    : pcAn ? "PC an, live" : `PC aus, Stand ${vor(wann)}`;
+    : pcAn ? "PC an, live" : stand.cloud?._stand ? `PC aus, Stand aus der Cloud ${vor(stand.cloud._stand)}` : `PC aus, Stand ${vor(wann)}`;
   const u = document.getElementById("untertitel"); if (u) u.textContent = lage.textContent;
   const liste = stand.agenten?.liste || [];
   const wartende = liste.filter(a => a.status === "wartet").length;
   const zA = $("#z-agenten"); zA.hidden = !wartende; zA.textContent = wartende;
   const offenePRs = (stand.prs?.liste || []).filter(p => !p.entwurf).length;
   const zP = $("#z-prs"); zP.hidden = !offenePRs; zP.textContent = offenePRs;
+  const zB = $("#z-projekte"), bd = brauchtDich(stand.cloud); zB.hidden = !bd; zB.textContent = bd;
   // Nur neu zeichnen, wenn sich der Stand wirklich geändert hat. Im Auftrag-Reiter nie (sonst ist getippter Text weg).
   const fp = JSON.stringify(stand) + pcAn;
   if (fp === letzterFp) return; letzterFp = fp;
@@ -271,7 +319,7 @@ addEventListener("beforeinstallprompt", e => { e.preventDefault(); installHinwei
 installKnoepfe().forEach(k => k.onclick = async () => { if (!installHinweis) return; installHinweis.prompt(); await installHinweis.userChoice; installHinweis = null; installKnoepfe().forEach(x => x.hidden = true); });
 addEventListener("appinstalled", () => { installKnoepfe().forEach(x => x.hidden = true); toast("Installiert. Das Haus liegt jetzt auf deinem Startbildschirm."); });
 
-SP.start().then(() => { if (startAnsicht && ["agenten", "prs", "besprechung", "zahlen", "auftrag"].includes(startAnsicht)) { ansicht = startAnsicht; blattAuf(true); zeige(); } });
+SP.start().then(() => { if (startAnsicht && ["agenten", "projekte", "prs", "besprechung", "zahlen", "auftrag"].includes(startAnsicht)) { ansicht = startAnsicht; blattAuf(true); zeige(); } });
 })();
 
 // Handy im Hintergrund: Musik anhalten (spart Akku), beim Zurückkommen weiter
