@@ -147,7 +147,7 @@ function zahlImRaum(key, d) {
   const z = d.zaehler || {};
   if (key === 'empfang') return z.braucht_dich || 0;
   if (key === 'lounge') return z.fertig || 0;
-  if (key === 'mitte') return null;
+  if (key === 'mitte') return H().offeneBeschluesse?.() ?? null;
   return d.agenten.filter(a => a.abteilung === key && (a.zustand === 'arbeitet' || a.zustand === 'bereit')).length;
 }
 function funke(werte, farb) {
@@ -175,12 +175,12 @@ function raeume() {
     const k = b.dataset.k, n = zahlImRaum(k, d), t = jr[k] || {};
     const zahl = b.querySelector('.raum-zahl'); zahl.textContent = n == null ? '' : n; zahl.classList.toggle('null', !n);
     b.querySelector('.raum-tok').textContent = t.neu ? zahlKurz(t.neu) + ' Tokens heute'
-      : k === 'mitte' ? 'Besprechungen' : k === 'empfang' ? 'Rückfragen an dich' : k === 'lounge' ? 'heute erledigt' : 'heute noch nichts';
+      : k === 'mitte' ? (n ? 'offene Beschlüsse' : 'Besprechungen') : k === 'empfang' ? 'Rückfragen an dich' : k === 'lounge' ? 'heute erledigt' : 'heute noch nichts';
     const fs = b.querySelector('.raum-funke'); fs.replaceChildren();
     if (rv[k] && rv[k].some(Boolean)) { fs.append(funke(rv[k], farbe(k))); fs.title = 'neue Tokens der letzten 7 Tage'; }
     b.classList.toggle('alarm', k === 'empfang' && !!n);
     b.classList.toggle('leer', !n && !t.neu);
-    if (n && k !== 'lounge' && k !== 'empfang') aktiv += n;
+    if (n && k !== 'lounge' && k !== 'empfang' && k !== 'mitte') aktiv += n;
   }
   const z = d.zaehler || {}, kurz = $('raeume-summe');
   if (kurz) kurz.textContent = aktiv + ' aktiv' + (z.braucht_dich ? ', ' + z.braucht_dich + ' wartet' : '');

@@ -422,3 +422,5 @@ h4::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.08)}
 .bsp-spaeter{margin:8px 0;border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:0 10px}
 .bsp-spaeter>summary{padding:11px 2px;cursor:pointer;font-size:13px;font-weight:600;color:var(--leise)}
 .bsp-spaeter[open]>summary{color:var(--text)}
+.bsl-stand{display:flex;flex-direction:column;gap:3px;margin:0 0 12px;font-size:12.5px;line-height:1.4;color:var(--leise)}
+.bsl-stand b{font-size:14px;color:inherit;filter:brightness(1.5)}

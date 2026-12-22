@@ -1262,7 +1262,7 @@ async function holen() {
   if (holtGerade) return; holtGerade = true;
   try {
     const r = await fetch('/api/stand', { cache: 'no-store' }); let d = await r.json(); if (DEMO) d = demoDaten(d);
-    daten = d;
+    d.agenten = d.agenten.filter(a => !a.versteckt); daten = d; // abgeschlossene Threads, doppelte Sitzungen, alte Codex-Läufe
     const ids = new Set(d.agenten.map(a => a.id));
     for (const [id, f] of figuren) if (!ids.has(id)) { szene.remove(f.gruppe); f.el.remove(); f.blase.remove(); f.gruppe.traverse(o => { if (o.geometry && o.geometry !== BODENSCHATTEN_GEO) o.geometry.dispose(); }); const i = klickbar.findIndex(o => o.userData.agent === id); if (i >= 0) klickbar.splice(i, 1); figuren.delete(id); }
     d.agenten.forEach(aktualisiereFigur); verteile(); geisterZeigen(); zaehlerZeigen();
@@ -1410,6 +1410,7 @@ function zeigeGeister(key) {
 }
 function zeigeRaum(key, hinfliegen) {
   if (hinfliegen) fliegeZu(raumMitte(RAUM[key]).setY(0.5), Math.max(kamera.zoom, zoomFuer(1.45)));
+  if (key === 'mitte') { besprechungZeigen(); return; } // 22.12.: der Raum zeigt immer den Stand der Besprechung, auch nach einem Neustart
   gewaehlterRaum = key; gewaehlt = null;
   const r = RAUM[key];
   const liste = daten.agenten.filter(a => key === 'empfang' ? a.zustand === 'braucht_dich' : key === 'lounge' ? a.zustand === 'fertig' : key === 'mitte' ? (meeting && meeting.reihe.includes(a.id)) : a.abteilung === key);
@@ -1449,7 +1450,24 @@ knopf.onclick = () => {
   protokoll = null; zeigeProtokoll();
   protokollHolen();
 };
+let protokollZeit = 0;
+function besprechungZeigen() { zeigeProtokoll(); if (!meeting && Date.now() - protokollZeit > 60000) protokollHolen(); }
+function standZeile(box, tisch) { // was die Besprechung wirklich getan hat, liegt auf der Platte und übersteht Neustarts
+  if (!('verlauf' in tisch)) return;
+  const uhrzeit = s => { const d = new Date(s * 1000), h = new Date(); return (d.toDateString() === h.toDateString() ? 'heute ' : d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) + ' ') + d.toLocaleTimeString('de-DE', { hour: 'numeric', minute: '2-digit' }); };
+  const jetzt = new Date().toTimeString().slice(0, 5), kurz = z => z.replace(/^0/, ''), heute = tisch.zeiten.find(z => z > jetzt), an = protokoll.schalter && protokoll.schalter.beschluesse_eintragen, l = tisch.zuletzt;
+  const d = el('div', 'bsl-stand');
+  d.append(el('b', null, l ? 'Zuletzt weitergegeben: ' + uhrzeit(l.zeit) + (l.neu ? ', ' + l.neu + (l.neu === 1 ? ' Beschluss' : ' Beschlüsse') : ', nichts Neues') : 'Noch nichts weitergegeben'),
+    el('span', null, an === false ? 'Die automatische Weitergabe ist aus.' : 'Nächstes Mal ' + (heute ? 'heute ' + kurz(heute) : 'morgen ' + kurz(tisch.zeiten[0])) + ', ohne dass du etwas drückst.'));
+  box.append(d);
+  if (tisch.verlauf.length) {
+    const f = tisch.verlauf.filter(e => e.folge !== 'wartet auf den Projektlauf').length, v = el('details', 'bsp-spaeter'); v.append(el('summary', null, 'Was daraus wurde: ' + f + ' von ' + tisch.verlauf.length + ' umgesetzt'));
+    for (const e of tisch.verlauf) { const z = el('div', 'bsl-lehre'); z.append(el('b', null, e.projekt), document.createTextNode((e.beschluss === 'abschliessen' ? 'Abschließen: ' : e.beschluss === 'fortfuehren' ? 'Weitermachen: ' : 'Nachsehen: ') + e.titel + ' → ' + e.folge)); v.append(z); }
+    box.append(v);
+  }
+}
 function protokollHolen() {
+  protokollZeit = Date.now();
   fetch('/api/besprechung', { cache: 'no-store' }).then(r => r.json()).then(b => {
     protokoll = b;
     for (const e of b.entwuerfe || []) if (e.geschaerft && typeof e.geschaerft === 'string' && !fertigePrompts[e.agent]) { fertigePrompts[e.agent] = e.geschaerft; promptFassung[e.agent] = JSON.stringify(e.abschnitte); }
@@ -1498,6 +1516,7 @@ const beschlussVon = g => g.beschluss;
 function tischBlock(box, tisch) {
   if (tisch.fehler) { box.append(el('div', 'aus-hinweis', 'Beschlüsse gingen nicht: ' + tisch.fehler)); return; }
   const fertigGegeben = tisch.threads.filter(g => g.gegeben && g.beschluss !== 'laeuft'), offen = tisch.threads.filter(g => g.beschluss !== 'laeuft' && !g.gegeben), laufend = tisch.threads.filter(g => g.beschluss === 'laeuft');
+  standZeile(box, tisch);
   const zahl = k => offen.filter(g => beschlussVon(g) === k).length;
   const kopf = el('div', 'bsl-zahlen');
   for (const k of ['braucht_dich', 'fortfuehren', 'abschliessen', 'nachsehen']) { if (k === 'nachsehen' && !zahl(k)) continue; const c = el('div', 'bsl-zahl b-' + k); c.append(el('b', null, String(zahl(k))), el('span', null, BESCHLUSS[k][0])); kopf.append(c); }
@@ -2004,5 +2023,6 @@ holen().then(() => {
 });
 setInterval(() => { if (!document.hidden) holen(); }, ABFRAGE_MS);
 schleife();
-window.__haus = { panelZu, daten: () => daten, figuren, kamera, steuer, renderer, szene, Ton, waehle, zeigeGeister, zeigeRaum, drehe, startAnsicht, meetingKnopf: knopf, RAEUME, hex, meeting: () => meeting, fertigePrompts, abgeholtAlle };
+window.__haus = { panelZu, daten: () => daten, figuren, kamera, steuer, renderer, szene, Ton, waehle, zeigeGeister, zeigeRaum, besprechungZeigen, offeneBeschluesse: () => protokoll && protokoll.tisch && protokoll.tisch.threads ? protokoll.tisch.threads.filter(g => g.beschluss !== 'laeuft' && !g.gegeben).length : null, drehe, startAnsicht, meetingKnopf: knopf, RAEUME, hex, meeting: () => meeting, fertigePrompts, abgeholtAlle };
 ui().start?.();
+if (!window.__handy) { const erst = setInterval(() => { if (!daten) return; clearInterval(erst); if (!gewaehlt && !gewaehlterRaum && !meeting) besprechungZeigen(); }, 400); } // nach dem Öffnen steht der Stand sofort da
