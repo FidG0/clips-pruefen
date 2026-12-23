@@ -123,6 +123,7 @@
   let chipText = '';
   function chips(F) {
     const z = K.daten().zaehler || {}, S = window.__spiegel?.S.stand || {}, p = (S.prs?.liste || []).filter(x => !x.entwurf).length, g = z.braucht_dich || 0, w = F.filter(wartet);
+    tisch = (S.besprechung?.tisch?.threads || []).filter(t => t.beschluss === 'braucht_dich').length;   // immer der frische Stand, nicht der alle 10 Minuten
     const reiter = n => () => document.querySelector(`#reiter [data-ansicht=${n}]`)?.click();
     const l = [[zahl(z.arbeitet || 0, 'arbeitet', 'arbeiten'), reiter('agenten'), z.arbeitet ? 'an' : ''], g && [zahl(g, 'Agent wartet', 'Agenten warten'), () => K.waehle(agenten().find(a => a.zustand === 'braucht_dich').id), 'ruft'],
       w.length && [zahl(w.length, 'Folge wartet', 'Folgen warten'), () => window.__neu.folge(w[0]), 'ruft'], tisch && [zahl(tisch, 'Thread braucht dich', 'Threads brauchen dich'), () => K.zeigeRaum('mitte', true), 'ruft'],
@@ -141,12 +142,13 @@
     const war = [...blatt.querySelectorAll('button')].indexOf(document.activeElement); blatt.replaceChildren(...neu); if (war >= 0) blatt.querySelectorAll('button')[war]?.focus();
   }
   const bauStand = F => JSON.stringify(F.map(f => [f.titel, f.fertig, f.bau]).sort());
-  let gebaut = '';
+  let gebaut = '', beruehrt = 0;
+  addEventListener('pointerdown', () => { beruehrt = Date.now(); }, true);   // nie neu laden, während jemand gerade tippt oder dreht
   // Je Stand höchstens einmal neu laden, sonst dreht sich die Seite im Kreis, falls der Speicher gesperrt ist
   const einmal = s => { try { if (sessionStorage.getItem('haus-gebaut') === s) return false; sessionStorage.setItem('haus-gebaut', s); return true; } catch { return false; } };
   async function auffrischen() {
     // Insel und Kartenbilder entstehen beim Laden. Hat sich ein Schritt geändert und Marvin gerade nichts offen, einmal neu laden.
-    if (gebaut && bauStand(K.FOLGEN) !== gebaut && $('panel').classList.contains('zu') && !document.documentElement.classList.contains('zeig-verbrauch') && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '') && !document.body.classList.contains('blatt-offen') && einmal(bauStand(K.FOLGEN))) { location.reload(); return; }
+    if (gebaut && bauStand(K.FOLGEN) !== gebaut && (gebaut === '[]' || Date.now() - beruehrt > 20000) && !document.querySelector('#hilfe-box.offen') && !/beenden/.test($('meeting').textContent) && $('panel').classList.contains('zu') && !document.documentElement.classList.contains('zeig-verbrauch') && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || '') && !document.body.classList.contains('blatt-offen') && einmal(bauStand(K.FOLGEN))) { location.reload(); return; }
     try { const d = await fetch('/api/krumm').then(x => x.json()); fehler = d.fehler ? 'Der Folgenstand lässt sich gerade nicht lesen' : '';
       for (const n of d.folgen) { const a = K.FOLGEN.find(f => f.titel === n.titel); if (a) Object.assign(a, n); else K.FOLGEN.push(n); }
     } catch { fehler = 'Der Haus-Dienst antwortet gerade nicht'; }
@@ -155,7 +157,11 @@
     folgenLaden(d) { if (d.schritte?.length) SCHRITTE = d.schritte; fehler = d.fehler ? 'Der Folgenstand lässt sich gerade nicht lesen' : ''; return d.folgen || []; },
     rand() { if (handy) { const b = band.getBoundingClientRect(), k = $('kopf').getBoundingClientRect(); return [0, 0, k.bottom || 60, b.height ? innerHeight - b.top : 88]; } return eng ? [0, 0, 60, 236] : [blatt.offsetWidth + 30, 16, 60, band.offsetHeight + 16]; },
     mitte() { return eng ? [1.5, -9] : [20, 1.5]; },
-    start(k) { K = k; gebaut = bauStand(K.FOLGEN); if (!handy) $('untertitel').textContent = 'Krumm gebaut, Spiel und Klavier'; if (eng && !handy) navi(); malen(); setInterval(malen, 2500); setInterval(auffrischen, 30000); if (!K.FOLGEN.length) setTimeout(() => auffrischen().then(() => setTimeout(auffrischen, 500)), 3000); setTimeout(tischHolen, 3000); setInterval(tischHolen, 600000); },
+    start(k) { K = k; gebaut = bauStand(K.FOLGEN); if (!handy) $('untertitel').textContent = 'Krumm gebaut, Spiel und Klavier'; if (eng && !handy) navi(); malen(); setInterval(malen, 2500); setInterval(auffrischen, 30000); if (!K.FOLGEN.length) setTimeout(() => auffrischen().then(() => setTimeout(auffrischen, 500)), 3000); if (handy) {
+      // Der erste Folgenstand kommt erst nach dem Anmelden: dann sofort bauen, nicht erst eine halbe Minute später mitten in der Benutzung
+      let erst = !K.FOLGEN.length; window.__spiegel?.an(S => { if (erst && S.stand.projekte?.krumm) { erst = false; auffrischen().then(auffrischen); } });
+      return;
+    } setTimeout(tischHolen, 3000); setInterval(tischHolen, 600000); },
     folge(f) { if (!K) return; K.panelZu(); const p = K.orte.get(f.titel); if (p) K.fliegeZu(p.clone(), eng ? 2.4 : 1.7); fenster(f); },
     offen: () => offen,
   };

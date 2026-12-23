@@ -17,7 +17,7 @@
   const SPEICHER = "agentenhaus-stand-", KONTO = "agentenhaus-konto", ALT_MAX = 14 * 24 * 3600 * 1000;
   const merken = () => { if (S.konto) try { localStorage.setItem(SPEICHER + S.konto, JSON.stringify({ zeilen: S.zeilen, info: S.info, geholt: Date.now() })); } catch (e) {} };
   const gemerkt = id => { try { const a = JSON.parse(localStorage.getItem(SPEICHER + id) || "null"); return a && Date.now() - a.geholt < ALT_MAX ? a : null; } catch (e) { return null; } };
-  const vergessen = () => { S.konto = null; try { localStorage.removeItem(KONTO); Object.keys(localStorage).filter(k => k.startsWith(SPEICHER)).forEach(k => localStorage.removeItem(k)); } catch (e) {} };
+  const vergessen = () => { S.konto = null; try { sessionStorage.removeItem("haus-gebaut"); } catch (e) {} try { localStorage.removeItem(KONTO); Object.keys(localStorage).filter(k => k.startsWith(SPEICHER)).forEach(k => localStorage.removeItem(k)); } catch (e) {} };
 
   function auswerten() {
     S.stand = {};

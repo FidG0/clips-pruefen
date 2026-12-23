@@ -1788,7 +1788,7 @@ function zielPose(f, a, t, laeuft) {
 }
 
 // ================================================================ Kamera: hinfliegen, folgen, drehen
-let flug = null, dreh = null, folgeId = null, leerSeit = performance.now(), kreisenErlaubt = localStorage.getItem('haus_kreisen') !== '0';
+let flug = null, dreh = null, folgeId = null, leerSeit = performance.now(), kreisenErlaubt = window.__handy ? false : localStorage.getItem('haus_kreisen') !== '0';   // am Handy gibt es den Knopf nicht mehr
 const sanft = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 const zoomFuer = n => n * fH / 40;
 // Links liegt das Dock, rechts (wenn offen) das Panel: Verschiebung, damit ein Punkt mitten im freien Bereich landet

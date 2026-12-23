@@ -11,7 +11,7 @@ const RAEUME = [[/spiel|roblox|element/i, "#9b7bff"], [/gehirn|archiv|wissen/i, 
   [/klavier|piano|musik/i, "#2fe0b5"], [/besprech/i, "#b9a6ff"], [/codex|prüf/i, "#3fa2ff"], [/werkstatt|bau|code/i, "#8fb8d6"]];
 const raumFarbe = (...t) => { const x = t.filter(Boolean).join(" "); for (const [m, f] of RAEUME) if (m.test(x)) return f; return "#a99bff"; };
 const FARBEN = ["#b9a6ff", "#3ee08f", "#ffc23d", "#5aa9ff", "#ff5fa2", "#ff8f3d", "#7fd0ff", "#2fe0b5"];
-let ansicht = "agenten", stand = {}, filter = "alle", pcAn = false;
+let ansicht = "agenten", stand = {}, filter = "alle", suche = "", pcAn = false;
 
 function toast(t) { const e = $("#toast"); e.textContent = t; e.classList.add("zeigen"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("zeigen"), 2600); }
 function vor(iso) {
@@ -36,13 +36,15 @@ function zeigeAgenten() {
   const reihenfolge = { wartet: 0, arbeitet: 1, bereit: 2, pause: 3, fertig: 4 };
   liste.sort((a, b) => (reihenfolge[a.status] ?? 5) - (reihenfolge[b.status] ?? 5) || String(b.zeit).localeCompare(String(a.zeit)));
   const projekte = [...new Set(liste.map(a => a.projekt || "Sonstiges"))];
-  const sichtbar = liste.filter(a => filter === "alle" || (filter === "wartet" ? a.status === "wartet" : (a.projekt || "Sonstiges") === filter));
+  const passt = a => !suche || `${a.name} ${a.titel} ${a.projekt} ${a.raum}`.toLowerCase().includes(suche.toLowerCase());
+  const sichtbar = liste.filter(passt).filter(a => filter === "alle" || (filter === "wartet" ? a.status === "wartet" : (a.projekt || "Sonstiges") === filter));
   const anzahl = p => p === "alle" ? liste.length : p === "wartet" ? liste.filter(a => a.status === "wartet").length : liste.filter(a => (a.projekt || "Sonstiges") === p).length;
   const chipFarbe = p => p === "alle" ? "#a99bff" : p === "wartet" ? "#ff4f64" : raumFarbe(p);
-  let h = `<div class="filter">${["alle", "wartet", ...projekte].map(p => `<button data-f="${esc(p)}" class="${p === filter ? "an" : ""}" style="--raum:${chipFarbe(p)}"><i class="raute"></i>${esc(p === "alle" ? "Alle" : p === "wartet" ? "Wartet auf dich" : p)} <span class="zahl2">${anzahl(p)}</span></button>`).join("")}</div>`;
+  let h = `<input id="ag-suche" type="search" placeholder="Agent oder Thread suchen" value="${esc(suche)}" aria-label="Agent oder Thread suchen">
+    <div class="filter">${["alle", "wartet", ...projekte].map(p => `<button data-f="${esc(p)}" class="${p === filter ? "an" : ""}" style="--raum:${chipFarbe(p)}"><i class="raute"></i>${esc(p === "alle" ? "Alle" : p === "wartet" ? "Wartet auf dich" : p)} <span class="zahl2">${anzahl(p)}</span></button>`).join("")}</div>`;
   if (!navigator.onLine) h += `<div class="hinweis">Kein Netz: alter Stand, ob der PC gerade an ist, sieht man erst wieder mit Netz.</div>`;
   else if (!pcAn && liste.some(a => a.art === "pc")) h += `<div class="hinweis">PC aus: Threads, die auf dem PC laufen, machen gerade Pause. Cloud-Threads arbeiten weiter.</div>`;
-  if (!sichtbar.length) h += `<div class="leer">${liste.length ? "Hier ist gerade niemand." : "Noch kein Stand vom PC. Er kommt beim nächsten PC-Start."}</div>`;
+  if (!sichtbar.length) h += `<div class="leer">${liste.length ? (suche ? "Nichts gefunden." : "Hier ist gerade niemand.") : "Noch kein Stand vom PC. Er kommt beim nächsten PC-Start."}</div>`;
   for (const a of sichtbar) {
     const st = !pcAn && a.art === "pc" && a.status === "arbeitet" ? "pause" : a.status;
     const link = sicherLink(a.link);
@@ -63,6 +65,7 @@ function zeigeAgenten() {
       </div></div>`;
   }
   $("#inhalt").innerHTML = h;
+  $("#ag-suche").oninput = e => { suche = e.target.value; zeigeAgenten(); const s = $("#ag-suche"); s.focus(); s.setSelectionRange(suche.length, suche.length); };
   document.querySelectorAll(".filter [data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; zeigeAgenten(); });
   document.querySelectorAll("[data-antwort]").forEach(b => b.onclick = () => antwortFenster(liste.find(a => a.id === b.dataset.antwort)));
   document.querySelectorAll("[data-zeigen]").forEach(b => b.onclick = () => imHausZeigen(liste.find(a => a.id === b.dataset.zeigen)));

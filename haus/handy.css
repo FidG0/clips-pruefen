@@ -204,6 +204,13 @@ body.blatt-offen .n-band, body:has(#panel:not(.zu)) .n-band { opacity: 0; pointe
 .neu #kamera-knoepfe #dreh-l, .neu #kamera-knoepfe #dreh-r, .neu #kamera-knoepfe #kreisen { display: none; }   /* drehen geht mit dem Finger */
 .neu #panel { z-index: 9; }
 .n-band.leer { display: none; }
+#blatt #ag-suche { margin: 0 0 8px; font-size: 16px; }
+/* Was die schmale PC-Ansicht ausblendet, am Handy aber gebraucht wird: wer spricht, wen man gewählt hat, was in den Tanks ist */
+.neu .blase.meeting, .neu .blase.warn { display: block; }
+.neu .name.gewaehlt { display: flex; }
+.neu .schild.tank { display: grid; grid-template-columns: auto auto; gap: 0 6px; padding: 3px 8px; }
+.neu .schild.tank b { font-size: 11px; } .neu .schild.tank strong { font-size: 12px; } .neu .schild.tank em { grid-column: 1/3; text-align: center; font-size: 11px; }
+.neu #kamera-knoepfe .rund, .neu #kopf .rund, #panel-zu { min-width: 42px; min-height: 42px; } .neu .n-text button, .neu .n-wahl button { padding: 12px 14px; }
 .neu #hinweis { bottom: calc(var(--unten-frei) + 160px); }
 #blatt { --akzent: #ffb98c; }
 #blatt .saeulen span { background: linear-gradient(180deg, #ffb98c, #ff7a2f); box-shadow: none; }
@@ -215,4 +222,5 @@ body.blatt-offen .n-band, body:has(#panel:not(.zu)) .n-band { opacity: 0; pointe
   .neu #kopf { flex-wrap: nowrap; } .neu #kopf .suche, .neu #uhr, .neu body:not(.meeting-laeuft) #meeting { display: none; } .n-chips { flex: 1 1 0; order: 0; } .neu .marke { flex: none; }
   .n-bandkopf, .n-folge .n-bild, .n-folge .n-stufen, .n-folge span { display: none; } .n-folge { width: 190px; padding: 7px 10px; } .n-folge b { -webkit-line-clamp: 1; } .neu .n-band { padding: 7px 0 7px 8px; }
   .neu #kamera-knoepfe { top: 78px; }
+  .neu #panel { top: 8px !important; bottom: 8px !important; max-height: none !important; }   /* quer zählt jede Zeile */
 }
