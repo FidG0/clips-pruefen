@@ -7,8 +7,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const sicherLink = u => /^https:\/\/(claude\.ai|github\.com)\//.test(String(u || "")) ? String(u) : "";   // codex:// geht am Handy nicht
 const STATUS = { arbeitet: "arbeitet", wartet: "wartet auf dich", bereit: "bereit", fertig: "fertig", pause: "Pause (PC aus)" };
-const RAEUME = [[/spiel|roblox|element|studio\b/i, "#9b7bff"], [/gehirn|archiv|wissen/i, "#ffc23d"], [/clip|krumm|schnitt|video/i, "#ff5fa2"],
-  [/klavier|piano|musik/i, "#2fe0b5"], [/besprech/i, "#b9a6ff"], [/codex|prüf/i, "#3fa2ff"], [/werkstatt|bau|code/i, "#ff8f3d"]];
+const RAEUME = [[/spiel|roblox|element/i, "#9b7bff"], [/gehirn|archiv|wissen/i, "#ffc23d"], [/clip|krumm|schnitt|video/i, "#ff7a2f"],
+  [/klavier|piano|musik/i, "#2fe0b5"], [/besprech/i, "#b9a6ff"], [/codex|prüf/i, "#3fa2ff"], [/werkstatt|bau|code/i, "#8fb8d6"]];
 const raumFarbe = (...t) => { const x = t.filter(Boolean).join(" "); for (const [m, f] of RAEUME) if (m.test(x)) return f; return "#a99bff"; };
 const FARBEN = ["#b9a6ff", "#3ee08f", "#ffc23d", "#5aa9ff", "#ff5fa2", "#ff8f3d", "#7fd0ff", "#2fe0b5"];
 let ansicht = "agenten", stand = {}, filter = "alle", pcAn = false;
@@ -140,9 +140,12 @@ function zeigeZahlen() {
     const max = Math.max(1, ...z.tage.map(t => (t.claude || 0) + (t.codex || 0)));
     h += `<h2>Letzte Tage</h2><div class="glas karte"><div class="saeulen">${z.tage.slice(-7).map(t => `<div><span style="height:${Math.round(((t.claude || 0) + (t.codex || 0)) / max * 100)}%"></span><small>${esc(t.tag)}</small></div>`).join("")}</div></div>`;
   }
-  if (z.grenzen?.length) h += `<h2>Grenzen</h2>` + z.grenzen.map(g => `<div class="glas karte"><div class="zeile"><div style="flex:1">${esc(g.name)}</div><b>${esc(g.prozent)} %</b></div>
-    <div class="balken"><i style="width:${Math.min(100, Number(g.prozent) || 0)}%;background:${(Number(g.prozent) || 0) >= 85 ? "var(--rot)" : (Number(g.prozent) || 0) >= 60 ? "var(--gelb)" : "var(--gruen)"}"></i></div>
-    ${g.neu_ab ? `<div class="klein" style="margin-top:6px">frei ab ${esc(g.neu_ab)}</div>` : ""}</div>`).join("");
+  if (z.grenzen?.length) h += `<h2>Grenzen</h2>` + z.grenzen.map(g => {
+    // Überall steht, was noch frei ist, genau wie an den Tanks im Haus
+    const vorbei = g.reset && g.reset * 1000 < Date.now(), frei = vorbei ? 100 : Math.max(0, 100 - (Number(g.prozent) || 0));
+    return `<div class="glas karte"><div class="zeile"><div style="flex:1">${esc(g.name)}</div><b>${frei ? frei + " % frei" : "leer"}</b></div>
+    <div class="balken"><i style="width:${frei}%;background:${frei <= 15 ? "var(--rot)" : frei <= 35 ? "var(--gelb)" : "var(--gruen)"}"></i></div>
+    ${g.neu_ab && !vorbei ? `<div class="klein" style="margin-top:6px">wieder voll ab ${esc(g.neu_ab)}</div>` : ""}</div>`; }).join("");
   if (!z.heute && !z.grenzen) h += `<div class="leer">Noch keine Zahlen gespiegelt.</div>`;
   h += `<h2>Konto</h2><div class="knoepfe"><button class="knopf" id="z-neu">Stand neu holen</button><button class="knopf" id="z-ab">Abmelden</button></div>`;
   $("#inhalt").innerHTML = h;
@@ -190,7 +193,7 @@ async function auftraegeListe() {
 
 // ---------------- Reiter Projekte (Variante A, Marvin 22.12.2026) ----------------
 // Daten: Teil "cloud" (GitHub-Aktion haus-cloud.yml, alle 30 Min, läuft auch bei PC aus). Projektchat-Links aus Teil "projekte" vom PC.
-const PROJ = { Clips: ["#ff5fa2", "▶", "Krumm gebaut"], Roblox: ["#5aa9ff", "◆", "Element Legends · Kanone"], Klavier: ["#2fe0b5", "♪", "Abo-App"] };
+const PROJ = { Clips: ["#ff7a2f", "▶", "Krumm gebaut"], Roblox: ["#5aa9ff", "◆", "Element Legends · Kanone"], Klavier: ["#2fe0b5", "♪", "Abo-App"] };
 const REPO_PROJ = [[/clips-pruefen|clipwreck/i, "Clips"], [/klavier/i, "Klavier"], [/element|roblox|gehirn/i, "Roblox"]];
 const repoProjekt = r => { for (const [m, n] of REPO_PROJ) if (m.test(r || "")) return n; return "Sonstiges"; };
 const brauchtDich = c => (c?.projekte || []).reduce((n, p) => n + (p.fragen?.length || 0), 0);

@@ -188,3 +188,31 @@ body:not(.angemeldet) #blatt, body:not(.angemeldet) #dock, body:not(.angemeldet)
 #blatt .entscheid { padding: 10px 0; border-top: 1px solid rgba(255,255,255,.08); font-size: 14px; }
 #blatt .entscheid:first-of-type { border-top: 0; padding-top: 2px; }
 #blatt .rot-liste summary { min-height:44px; padding:12px 0; }
+
+/* ---------- 23.12.2026 Krumm gebaut: Folgenband über der Leiste, Kopf mit Knöpfen zum Antippen ---------- */
+body:not(.angemeldet) #neu, body:not(.angemeldet) .n-chips, body:not(.angemeldet) .fschild { display: none; }
+.neu #kopf { flex-wrap: wrap; height: auto; padding: calc(8px + env(safe-area-inset-top)) 10px 8px 12px !important; gap: 6px 10px; left: 8px; right: 8px; border-radius: 18px; }
+.neu .marke div { display: block; min-width: 0; } .neu .marke small { overflow: hidden; text-overflow: ellipsis; } .neu .marke { flex: 1; min-width: 0; } .neu #ton { display: grid; }
+.neu body.meeting-laeuft #meeting { display: block; }
+.n-chips { order: 5; flex: 0 0 100%; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.n-chips button { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 12px; font: 600 13px/1 var(--schrift, system-ui); color: var(--leise); background: rgba(255,255,255,.07); border: 1px solid transparent; -webkit-tap-highlight-color: transparent; }
+.n-chips .an::before { content: ""; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--gruen, #3ee08f); }
+.n-chips .ruft { color: #ffcfae; border-color: rgba(255,138,69,.6); background: rgba(255,138,69,.13); }
+.neu .n-band { left: 8px; right: 8px; bottom: calc(var(--unten-frei) + 2px); border-radius: 20px; border-width: 1px; padding: 11px 0 11px 12px; transition: opacity .25s; }
+body.blatt-offen .n-band, body:has(#panel:not(.zu)) .n-band { opacity: 0; pointer-events: none; }
+.neu #kamera-knoepfe { display: flex; top: calc(126px + env(safe-area-inset-top)); bottom: auto !important; left: auto; right: 8px; flex-direction: column; }
+.neu #kamera-knoepfe #dreh-l, .neu #kamera-knoepfe #dreh-r, .neu #kamera-knoepfe #kreisen { display: none; }   /* drehen geht mit dem Finger */
+.neu #panel { z-index: 9; }
+.n-band.leer { display: none; }
+.neu #hinweis { bottom: calc(var(--unten-frei) + 160px); }
+#blatt { --akzent: #ffb98c; }
+#blatt .saeulen span { background: linear-gradient(180deg, #ffb98c, #ff7a2f); box-shadow: none; }
+#blatt .knopf.haupt, .neu #panel .knopf.haupt, #login .knopf.haupt { background: #ff8a45; color: #2a1408; box-shadow: none; }
+#reiter button.an { background: rgba(255,138,69,.2); color: #ffcfae; box-shadow: none; }
+#blatt .filter button.an { background: rgba(255,138,69,.16); border-color: rgba(255,138,69,.6); box-shadow: none; }
+/* Quer gehalten: Band flach, damit das Haus Platz behält */
+@media (max-height: 500px) {
+  .neu #kopf { flex-wrap: nowrap; } .neu #kopf .suche, .neu #uhr, .neu body:not(.meeting-laeuft) #meeting { display: none; } .n-chips { flex: 1 1 0; order: 0; } .neu .marke { flex: none; }
+  .n-bandkopf, .n-folge .n-bild, .n-folge .n-stufen, .n-folge span { display: none; } .n-folge { width: 190px; padding: 7px 10px; } .n-folge b { -webkit-line-clamp: 1; } .neu .n-band { padding: 7px 0 7px 8px; }
+  .neu #kamera-knoepfe { top: 78px; }
+}

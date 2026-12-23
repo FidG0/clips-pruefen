@@ -1,5 +1,6 @@
 // Agenten-Haus v2: Low-Poly-Buero auf einer schwebenden Kristall-Insel.
 // Jede Figur ist ein echter Claude- oder Codex-Agent auf Marvins PC (Daten: /api/stand).
+import { krummBauen, helm } from './krumm3d.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
@@ -24,15 +25,17 @@ const lerp = (a, b, t) => a + (b - a) * t;
 function winkelLerp(a, b, t) { let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI; if (d < -Math.PI) d += Math.PI * 2; return a + d * t; }
 function hash(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) | 0; return Math.abs(h); }
 
+const VAR = 'b';
+const FOLGEN = await fetch('/api/krumm', { signal: AbortSignal.timeout(4000) }).then(x => x.json()).then(d => window.__neu.folgenLaden(d)).catch(() => []);   // ohne Folgen läuft das Haus weiter
 // ================================================================ Raeume
 const RAEUME = [
   { key: 'spiel', name: 'Spiele-Studio', farbe: 0x9b7bff, gx: 0, gz: 0, boden: 'parkett' },
   { key: 'gehirn', name: 'Gehirn-Archiv', farbe: 0xffc23d, gx: 1, gz: 0, boden: 'parkett' },
-  { key: 'clips', name: 'Clips-Studio', farbe: 0xff5fa2, gx: 2, gz: 0, boden: 'parkett' },
+  { key: 'clips', name: 'Krumm-Studio', farbe: 0xff7a2f, gx: 2, gz: 1, boden: 'parkett' },
   { key: 'klavier', name: 'Klavier-App', farbe: 0x2fe0b5, gx: 0, gz: 1, boden: 'parkett' },
   { key: 'mitte', name: 'Besprechung', farbe: 0xb9a6ff, gx: 1, gz: 1, spezial: 'meeting', boden: 'fliesen' },
-  { key: 'codex', name: 'Codex-Ecke', farbe: 0x3fa2ff, gx: 2, gz: 1, boden: 'parkett' },
-  { key: 'werkstatt', name: 'Werkstatt', farbe: 0xff8f3d, gx: 0, gz: 2, boden: 'parkett' },
+  { key: 'codex', name: 'Codex-Ecke', farbe: 0x3fa2ff, gx: 2, gz: 0, boden: 'parkett' },
+  { key: 'werkstatt', name: 'Werkstatt', farbe: 0x8fb8d6, gx: 0, gz: 2, boden: 'parkett' },
   { key: 'empfang', name: 'Wartet auf dich', farbe: 0xff4f64, gx: 1, gz: 2, spezial: 'empfang', boden: 'fliesen' },
   { key: 'lounge', name: 'Pause und Fertig', farbe: 0x7fd0ff, gx: 2, gz: 2, spezial: 'lounge', boden: 'teppich' },
 ];
@@ -129,7 +132,7 @@ function nachtAnteil() {
   return 1 - (h - 5.5) / 2.5;
 }
 function himmelFarben(n) {
-  const tag = [0x5f9df0, 0xbfe0ff, 0xfff1d6], abend = [0x2a2b66, 0x8a5aa8, 0xff9a6a], nacht = [0x04060f, 0x0e1233, 0x22204a];
+  const tag = [0x5f9df0, 0xbfe0ff, 0xfff1d6], abend = [0x17163f, 0x5a3f8f, 0xe8875e], nacht = [0x070817, 0x15163a, 0x3a2a5c];
   const [a, b, t] = n < .5 ? [tag, abend, n * 2] : [abend, nacht, (n - .5) * 2];
   return a.map((c, i) => mix(c, b[i], t));
 }
@@ -392,7 +395,7 @@ function tageszeit() {
   sonne.color.setHex(n < .5 ? mix(0xfff1dc, 0xffa064, n * 2) : mix(0xffa064, 0x8aa2ff, (n - .5) * 2));
   sonne.position.set(n > .5 ? 34 : -30, n > .5 ? 60 : lerp(52, 26, n * 2), 24);
   schattenNeu();
-  for (const l of raumLampen) l.intensity = lerp(3, 26, Math.min(1, n * 1.4));
+  raumLampen.forEach((l, i) => { l.intensity = lerp(3, 26, Math.min(1, n * 1.4)) * (codexLeer() && RAEUME[i].key === 'codex' ? 0.22 : 1); });
   for (const m of fensterMats) { m.emissiveIntensity = lerp(0.05, 0.9, n); }
   for (const m of laternen) m.emissiveIntensity = lerp(0.4, 2.4, n);
   bloom.strength = lerp(0.42, 0.75, n);
@@ -520,7 +523,7 @@ function baueRaum(r) {
   boden.receiveShadow = true; boden.userData.raum = r.key; boden.userData.ohneKante = true; klickbar.push(boden);
   // Waende: hinten und links hoch (aussen mit Fenstern), vorne niedrig mit Tuer, rechts niedrig
   const aussenHinten = r.gz === 0, aussenLinks = r.gx === 0;
-  wand(g, RW, aussenHinten ? 2.6 : 1.5, 0, -RT / 2, 0, r.farbe, true, aussenHinten);
+  wand(g, RW, aussenHinten ? 2.6 : r.key === 'clips' ? 3.05 : 1.5, 0, -RT / 2, 0, r.farbe, true, aussenHinten);
   wand(g, RT, aussenLinks ? 2.6 : 1.5, -RW / 2, 0, Math.PI / 2, r.farbe, true, aussenLinks);
   wand(g, RW / 2 - 1.1, 0.6, -(RW / 4 + 0.55), RT / 2, 0, r.farbe, false, false);
   wand(g, RW / 2 - 1.1, 0.6, (RW / 4 + 0.55), RT / 2, 0, r.farbe, false, false);
@@ -608,9 +611,10 @@ function baueRaum(r) {
     deko(r, g, o);
     kristall(r.farbe, 5.0, 1.2, g, 1.15);
     pflanze(-5.2, 4.25, g, 1.2); stehlampe(5.25, 4.25, g);
+    if (r.key === 'clips') { o.tuer = new THREE.Vector3(0, 0, RT / 2 - 0.4); }
     // Wandbild in Abteilungsfarbe
-    box(1.7, 1.05, 0.06, mat(0x2b3142), -3.3, 1.9, -RT / 2 + 0.16, g);
-    const bild = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.85), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: posterTex(r), emissiveIntensity: 0.75 })); bild.position.set(-3.3, 1.9, -RT / 2 + 0.2); g.add(bild);
+    if (r.key !== 'clips') { box(1.7, 1.05, 0.06, mat(0x2b3142), -3.3, 1.9, -RT / 2 + 0.16, g);
+    const bild = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.85), new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: posterTex(r), emissiveIntensity: 0.75 })); bild.position.set(-3.3, 1.9, -RT / 2 + 0.2); g.add(bild); }
   }
   o.tuer = new THREE.Vector3(0, 0, RT / 2 - 0.4);
   const s = schild(r); s.obj.position.set(0, 3.6, -RT / 2 + 0.2);
@@ -637,7 +641,9 @@ function wandTafel() {
     sp.forEach(([t, f], i) => { const x = 22 + i * 164; g.fillStyle = 'rgba(255,255,255,.06)'; g.fillRect(x, 56, 150, 156); g.fillStyle = f; g.font = 'bold 14px Segoe UI'; g.fillText(t, x + 10, 78); for (let k = 0; k < 4; k++) { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x + 10, 92 + k * 28, 90 + rnd() * 40, 18); g.fillStyle = f; g.fillRect(x + 10, 92 + k * 28, 4, 18); } });
   }, false);
 }
+let krummBau = null; const HOCH = innerWidth < innerHeight, FI = HOCH ? [41, 36] : [50, -13];
 function deko(r, g, o) {
+  if (r.key === 'clips') { krummBau.studio(g, RT); return; }
   if (r.key === 'clips') {
     const s = new THREE.Group();
     for (let i = 0; i < 3; i++) { const b = box(0.05, 1.7, 0.05, mat(SCHWARZ), Math.cos(i * 2.1) * 0.28, 0.8, Math.sin(i * 2.1) * 0.28, s); b.rotation.z = Math.cos(i * 2.1) * 0.2; b.rotation.x = -Math.sin(i * 2.1) * 0.2; }
@@ -773,7 +779,7 @@ const FIG = 1.25;
 const HAUT = [0xf1c9a5, 0xd9a47c, 0xa8714d, 0xf3d6bf, 0x7b4d32];
 const HAAR = [0x2b1d14, 0x5a3a22, 0x1a1a1a, 0xc58b4a, 0x7a4a2a, 0xe0c27a, 0x9a3b2a];
 const HOSE = [0x2b3142, 0x3a4a6a, 0x4a3b30, 0x23262f];
-const ZUST_FARBE = { arbeitet: 0x3ee08f, braucht_dich: 0xff4f64, bereit: 0x5aa9ff, fertig: 0x6b7388 };
+const ZUST_FARBE = { arbeitet: 0x3ee08f, braucht_dich: 0xff4f64, bereit: 0x5aa9ff, fertig: 0x6b7388, schlaeft: 0xa796ff };
 const BODENSCHATTEN_GEO = new THREE.PlaneGeometry(1.25, 1.25);
 const BODENSCHATTEN_MAT = new THREE.MeshBasicMaterial({ map: leinwand(128, 128, (c, w, h) => {
   const v = c.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); v.addColorStop(0, 'rgba(0,0,0,.55)'); v.addColorStop(.55, 'rgba(0,0,0,.25)'); v.addColorStop(1, 'rgba(0,0,0,0)');
@@ -838,7 +844,7 @@ function baueFigur(a) {
   // Abzeichen-Kristall auf der Brust (Zustandsfarbe)
   const abz = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), new THREE.MeshStandardMaterial({ color: 0x3ee08f, emissive: 0x3ee08f, emissiveIntensity: 2, flatShading: true }));
   abz.scale.y = 1.5; abz.position.set(-0.1, 0.4, 0.235); abz.userData.ohneKante = true; rumpf.add(abz);
-  const schultern = [], ellbogen = [];
+  let augen = null, lider = null; const schultern = [], ellbogen = [];
   for (const sx of [-1, 1]) {
     const s = new THREE.Group(); s.position.set(sx * 0.3, 0.5, 0); rumpf.add(s);
     box(0.13, 0.28, 0.14, mat(codex ? jacke : jacke), 0, -0.13, 0, s);
@@ -852,16 +858,19 @@ function baueFigur(a) {
   zyl(0.08, 0.09, 0.1, 6, mat(codex ? 0x8b95ad : haut), 0, 0.02, 0, kopf);
   if (codex) {
     box(0.46, 0.4, 0.42, mat(0xe6ebf5), 0, 0.27, 0, kopf);
-    const visier = box(0.38, 0.13, 0.04, leucht(0x3fa2ff, 2.6), 0, 0.29, 0.21, kopf); visier.userData.ohneKante = true;
+    augen = new THREE.Group(); lider = new THREE.Group(); lider.visible = false; kopf.add(augen, lider); box(0.38, 0.03, 0.04, mat(0x2a4a7a), 0, 0.27, 0.21, lider).userData.ohneKante = true; // schläft: Visier aus
+    const visier = box(0.38, 0.13, 0.04, leucht(0x3fa2ff, 2.6), 0, 0.29, 0.21, augen); visier.userData.ohneKante = true;
     zyl(0.015, 0.015, 0.22, 4, mat(METALL), 0.13, 0.56, 0, kopf);
     const spitze = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 4), leucht(0x3ee08f, 3)); spitze.position.set(0.13, 0.68, 0); kopf.add(spitze);
     for (const sx of [-1, 1]) zyl(0.07, 0.07, 0.05, 8, mat(0x8b95ad), sx * 0.25, 0.27, 0, kopf).rotation.z = Math.PI / 2;
   } else {
     const k = new THREE.Mesh(new THREE.IcosahedronGeometry(0.26, 1), mat(haut)); k.scale.set(1, 1.08, 0.98); k.position.y = 0.28; k.castShadow = SCHATTEN; kopf.add(k);
     box(0.06, 0.08, 0.06, mat(mix(haut, 0x000000, .12)), 0, 0.25, 0.25, kopf); // Nase
+    augen = new THREE.Group(); lider = new THREE.Group(); lider.visible = false; kopf.add(augen, lider);
     for (const sx of [-1, 1]) {
-      box(0.06, 0.07, 0.02, mat(0x14161f), sx * 0.095, 0.31, 0.245, kopf);
-      box(0.02, 0.02, 0.01, mat(0xffffff), sx * 0.095 + 0.015, 0.33, 0.256, kopf).userData.ohneKante = true;
+      box(0.06, 0.07, 0.02, mat(0x14161f), sx * 0.095, 0.31, 0.245, augen);
+      box(0.02, 0.02, 0.01, mat(0xffffff), sx * 0.095 + 0.015, 0.33, 0.256, augen).userData.ohneKante = true;
+      box(0.08, 0.018, 0.02, mat(0x14161f), sx * 0.095, 0.295, 0.25, lider).userData.ohneKante = true;
       box(0.09, 0.02, 0.02, mat(HAAR[(h >> 3) % 7]), sx * 0.1, 0.39, 0.24, kopf).rotation.z = -sx * 0.15;
       box(0.05, 0.09, 0.06, mat(haut), sx * 0.26, 0.28, 0, kopf); // Ohren
     }
@@ -871,7 +880,8 @@ function baueFigur(a) {
     if (stil === 1) for (let i = 0; i < 7; i++) { const c = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 5), mat(hf)); c.position.set((i - 3) * 0.06, 0.55, -0.02 + Math.abs(i - 3) * -0.02); c.rotation.z = (i - 3) * -0.12; c.rotation.x = -0.3; kopf.add(c); }
     if (stil === 2) box(0.5, 0.42, 0.12, mat(hf), 0, 0.28, -0.2, kopf);
     if (stil === 3) { const d = new THREE.Mesh(new THREE.IcosahedronGeometry(0.14, 0), mat(hf)); d.position.set(0, 0.5, -0.24); kopf.add(d); }
-    if (a.abteilung === 'clips' || (h % 5 === 0)) { // Kopfhoerer
+    if (a.abteilung === 'clips') helm({ THREE, mat, box }, kopf);
+    else if (h % 5 === 0) { // Kopfhoerer
       const bg = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.03, 4, 12, Math.PI), mat(SCHWARZ)); bg.position.y = 0.32; kopf.add(bg);
       for (const sx of [-1, 1]) box(0.07, 0.14, 0.12, mat(r.farbe), sx * 0.28, 0.3, 0, kopf);
     } else if (h % 3 === 0) { // Brille
@@ -901,9 +911,9 @@ function baueFigur(a) {
   g.position.set(0, 0, HT / 2 + 8); szene.add(g);
   const pose = { lB: 0, rB: 0, lK: 0, rK: 0, lS: 0, rS: 0, lE: 0, rE: 0, lSz: 0, rSz: 0, rX: 0, rY: 0, kX: 0, kY: 0, y: 0 };
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-  verdichteFigur(g, new Set([ring, ausruf, krone, becherHand, treffer].filter(Boolean)));
+  verdichteFigur(g, new Set([ring, ausruf, krone, becherHand, treffer, augen, lider].filter(Boolean)));
   const fuss = new THREE.Mesh(BODENSCHATTEN_GEO, BODENSCHATTEN_MAT); fuss.rotation.x = -Math.PI / 2; fuss.position.y = 0.03; fuss.renderOrder = 1; g.add(fuss);
-  return { fuss, gruppe: g, beine, knie, schultern, ellbogen, rumpf, huefte, kopf, ring, abz, ausruf, ak, krone, becherHand, el, nm, md, blase, blaseObj, weg: [], sitzt: false, ausflugT: 8 + rnd() * 30, ausflug: null, phase: (h % 100) / 10, pose, blick: 0, emitT: 0, streck: 0 };
+  return { fuss, gruppe: g, beine, knie, augen, lider, schultern, ellbogen, rumpf, huefte, kopf, ring, abz, ausruf, ak, krone, becherHand, el, nm, md, blase, blaseObj, weg: [], sitzt: false, ausflugT: 8 + rnd() * 30, ausflug: null, phase: (h % 100) / 10, pose, blick: 0, emitT: 0, streck: 0 };
 }
 
 // ================================================================ Geister: Cloud-Threads, gebuendelt je Abteilung
@@ -1202,7 +1212,7 @@ function aktualisiereFigur(a) {
   f.nm.textContent = a.name || a.titel;
   f.md.textContent = modellKurz(a);
   f.el.className = 'name ' + a.zustand + (gewaehlt === a.id ? ' gewaehlt' : '') + (a.rolle === 'teamleitung' ? ' chef' : '');
-  f.el.title = a.titel;
+  f.el.classList.toggle('schlaeft', !!a.schlaeft); f.el.title = a.titel;
   if (!meeting) {
     f.blase.className = 'blase' + (a.zustand === 'braucht_dich' ? ' warn' : '');
     f.blase.replaceChildren();
@@ -1216,7 +1226,7 @@ function aktualisiereFigur(a) {
 }
 function zaehlerZeigen() {
   const z = daten.zaehler || {}, box2 = document.getElementById('zaehler'); box2.replaceChildren();
-  for (const [k, txt] of [['arbeitet', 'arbeiten'], ['braucht_dich', 'brauchen dich'], ['bereit', 'warten auf Auftrag'], ['fertig', 'heute fertig']]) {
+  for (const [k, txt] of [['arbeitet', 'arbeiten'], ['braucht_dich', 'brauchen dich'], ...(z.schlaeft ? [['schlaeft', 'schlafen']] : [['bereit', 'warten auf Auftrag']]), ['fertig', 'heute fertig']]) {
     const c = document.createElement('div'); c.className = 'chip' + (k === 'braucht_dich' && z[k] ? ' alarm' : '');
     const i = document.createElement('i'); i.style.background = hex(ZUST_FARBE[k]); i.style.boxShadow = `0 0 8px ${hex(ZUST_FARBE[k])}`;
     const b = document.createElement('b'); b.textContent = z[k] || 0; const t = document.createElement('span'); t.textContent = txt; c.append(i, b, t); c.title = (z[k] || 0) + ' ' + txt;
@@ -1262,7 +1272,7 @@ async function holen() {
   if (holtGerade) return; holtGerade = true;
   try {
     const r = await fetch('/api/stand', { cache: 'no-store' }); let d = await r.json(); if (DEMO) d = demoDaten(d);
-    d.agenten = d.agenten.filter(a => !a.versteckt); daten = d; // abgeschlossene Threads, doppelte Sitzungen, alte Codex-Läufe
+    d.agenten = d.agenten.filter(a => !a.versteckt); if (codexLeer()) for (const a of d.agenten) if (a.art === 'codex' && a.zustand !== 'fertig' && a.zustand !== 'braucht_dich' && !(a.zustand === 'arbeitet' && Date.now() / 1000 - a.letzte < 180)) { a.schlaeft = true; a.zustand = 'bereit'; } if (codexLeer()) { d.zaehler = {}; for (const a of d.agenten) { const z = a.schlaeft ? 'schlaeft' : a.zustand; d.zaehler[z] = (d.zaehler[z] || 0) + 1; } } daten = d; // abgeschlossene Threads, doppelte Sitzungen, alte Codex-Läufe
     const ids = new Set(d.agenten.map(a => a.id));
     for (const [id, f] of figuren) if (!ids.has(id)) { szene.remove(f.gruppe); f.el.remove(); f.blase.remove(); f.gruppe.traverse(o => { if (o.geometry && o.geometry !== BODENSCHATTEN_GEO) o.geometry.dispose(); }); const i = klickbar.findIndex(o => o.userData.agent === id); if (i >= 0) klickbar.splice(i, 1); figuren.delete(id); }
     d.agenten.forEach(aktualisiereFigur); verteile(); geisterZeigen(); zaehlerZeigen();
@@ -1355,7 +1365,7 @@ function aktionen(a) {
   fk.classList.toggle('an', folgeId === a.id);
   fk.onclick = () => { folgeId = folgeId === a.id ? null : a.id; if (folgeId) waehle(a.id); else zeigeAgent(a.id); Ton.klick(); };
   box.append(fk);
-  if (!sicherLink(a.link) && a.art !== 'codex' && a.lebt) box.append(el('div', 'p-unter hinweis-klein', 'Diese Sitzung läuft nur in der Claude-App auf dem PC. Du findest sie dort links unter „' + a.titel + '“.'));
+  if (!sicherLink(a.link) && a.art !== 'codex' && a.lebt) box.append(el('div', 'p-unter hinweis-klein', 'Diese Sitzung läuft nur in der Claude-App auf dem PC. Du findest sie dort ' + (a.titel_ersatz ? 'in der Liste links.' : 'links unter „' + a.titel + '“.')));
   return box;
 }
 const entwurfText = {};
@@ -1596,7 +1606,7 @@ function zeigeProtokoll() {
     for (const f of spaeter.slice(0, 12)) d.append(fundKarte(f));
     box.append(d);
   }
-  box.append(el('div', 'p-unter hinweis-klein', `Geprüft: ${daten.agenten.filter(a => a.lebt).length} Agenten, ${(daten.geister || []).length} Cloud-Threads, ${protokoll.prs_offen} Änderungen, ${(pz.Marvin || 0) + (pz.Claude || 0) + (pz.Codex || 0) + (pz.Chef || 0)} offene Punkte.`));
+  if (!protokoll.fehler) box.append(el('div', 'p-unter hinweis-klein', `Geprüft: ${daten.agenten.filter(a => a.lebt).length} Agenten, ${(daten.geister || []).length} Cloud-Threads, ${protokoll.prs_offen} Änderungen, ${(pz.Marvin || 0) + (pz.Claude || 0) + (pz.Codex || 0) + (pz.Chef || 0)} offene Punkte.`));
   const ki = protokoll.schalter && protokoll.schalter.masterprompts_ki;
   if ((protokoll.entwuerfe || []).length) box.append(el('h4', null, 'Nächster Auftrag je Agent (' + protokoll.entwuerfe.length + ')'), el('div', 'p-unter hinweis-klein', 'Aufklappen, prüfen, dann „Kopieren und hinspringen“ und im Thread einfügen.'));
   for (const e of protokoll.entwuerfe || []) {
@@ -1731,6 +1741,11 @@ function zielPose(f, a, t, laeuft) {
     p.lS = -s * 0.55; p.rS = s * 0.55; p.lE = -0.35; p.rE = -0.35; p.rY = s * 0.1; p.kY = -s * 0.06; p.rX = 0.06; p.y = Math.abs(s) * 0.05;
     return p;
   }
+  if (a.schlaeft && f.sitzt && !sofa) { // Kopf auf den verschränkten Armen, tiefer langsamer Atem
+    const atem = Math.sin(t * 0.9 + ph);
+    p.lB = p.rB = -1.5; p.lK = p.rK = 1.45; p.y = -0.19; p.rX = 0.85 + atem * 0.02; p.kX = 0.05; p.kY = Math.cos(f.zielSlot.blick) < 0 ? -1.0 : 1.0;
+    p.lS = p.rS = -2.22; p.lE = p.rE = 0; p.lSz = -0.3; p.rSz = 0.3; p.lEz = 1.45; p.rEz = -1.3; return p;
+  }
   if (f.sitzt) {
     p.lB = p.rB = -1.5; p.lK = p.rK = 1.45; p.y = sofa ? -0.27 : -0.19;
     if (meeting && meeting.reihe.includes(a.id)) {
@@ -1778,6 +1793,7 @@ const sanft = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 const zoomFuer = n => n * fH / 40;
 // Links liegt das Dock, rechts (wenn offen) das Panel: Verschiebung, damit ein Punkt mitten im freien Bereich landet
 function freiVersatz(z, panelOffen) {
+  if (window.__neu && !panelOffen) { kamera.updateMatrixWorld(); const b = fH * innerWidth / innerHeight / z, h = fH / z, [l, r2, o, u] = window.__neu.rand(); const m = window.__neu.mitte(); return new THREE.Vector3().setFromMatrixColumn(kamera.matrixWorld, 0).multiplyScalar(m[0] - b * (l - r2) / 2 / innerWidth).add(new THREE.Vector3().setFromMatrixColumn(kamera.matrixWorld, 1).multiplyScalar(m[1] - h * (u - o) / 2 / innerHeight)); }
   kamera.updateMatrixWorld();
   const breite = fH * innerWidth / innerHeight / z, hoehe = fH / z;
   const rechts = new THREE.Vector3().setFromMatrixColumn(kamera.matrixWorld, 0), oben = new THREE.Vector3().setFromMatrixColumn(kamera.matrixWorld, 1);
@@ -1933,16 +1949,17 @@ function schleife() {
     } else if (f.zielSlot) f.blick = f.zielSlot.blick;
     g.rotation.y = winkelLerp(g.rotation.y, f.blick, Math.min(1, dt * (laeuft ? 10 : 6)));
     const z = zielPose(f, a, t, laeuft), p = f.pose, k = Math.min(1, dt * 9);
-    for (const key in z) p[key] = lerp(p[key], z[key], k);
+    if (!a.schlaeft) p.lEz = p.rEz = 0; for (const key in z) p[key] = lerp(p[key] || 0, z[key], a.schlaeft ? 1 : k);
     f.beine[0].rotation.x = p.lB; f.beine[1].rotation.x = p.rB; f.knie[0].rotation.x = p.lK; f.knie[1].rotation.x = p.rK;
     f.schultern[0].rotation.x = p.lS; f.schultern[1].rotation.x = p.rS; f.schultern[0].rotation.z = p.lSz; f.schultern[1].rotation.z = p.rSz;
+    f.ellbogen[0].rotation.z = p.lEz || 0; f.ellbogen[1].rotation.z = p.rEz || 0; if (f.augen) { f.augen.visible = !a.schlaeft; f.lider.visible = !!a.schlaeft; }
     f.ellbogen[0].rotation.x = p.lE; f.ellbogen[1].rotation.x = p.rE;
     f.rumpf.rotation.x = p.rX; f.rumpf.rotation.y = p.rY; f.kopf.rotation.x = p.kX; f.kopf.rotation.y = p.kY;
     f.rumpf.scale.y = 1 + Math.sin(t * 1.7 + f.phase) * 0.015;
     g.position.y = p.y;
     if (f.fuss) f.fuss.position.y = (0.03 - p.y) / (g.scale.y || 1);
     if (!meeting) f.blaseObj.visible = !!f.blaseWill && (a.zustand === 'braucht_dich' || gewaehlt === a.id || (gewaehlterRaum && f.raum === gewaehlterRaum) || nah(1.25));
-    f.el.classList.toggle('fern', !meeting && (a.zustand === 'fertig' || innerWidth < 760 || (a.zustand === 'bereit' && a.rolle !== 'teamleitung')) && !nah(innerWidth < 760 ? 1.9 : a.zustand === 'fertig' ? 1.3 : 1.05) && gewaehlt !== a.id && schwebt !== a.id && gewaehlterRaum !== 'lounge' || a.zustand === 'braucht_dich' && f.blaseObj.visible);
+    f.el.classList.toggle('fern', !meeting && (a.zustand === 'fertig' || innerWidth < 760 || (a.zustand === 'bereit' && !a.schlaeft && a.rolle !== 'teamleitung')) && !nah(innerWidth < 760 ? 1.9 : a.zustand === 'fertig' ? 1.3 : 1.05) && gewaehlt !== a.id && schwebt !== a.id && gewaehlterRaum !== 'lounge' || a.zustand === 'braucht_dich' && f.blaseObj.visible);
     f.el.classList.toggle('klein', !nah(0.95) && gewaehlt !== a.id && schwebt !== a.id);
     f.el.classList.toggle('stumm', !!meeting && meeting.reihe.includes(a.id) && meeting.sprecher !== a.id && gewaehlt !== a.id);
     f.el._obj.position.y = lerp(f.el._obj.position.y, f.raum === 'lounge' && !laeuft ? 2.0 + (f.loungeStufe || 0) * 0.42 : 2.05, dt * 4);
@@ -1956,7 +1973,7 @@ function schleife() {
     const slot = f.ausflug ? f.stamm && f.stamm.slot : f.zielSlot;
     if (slot && slot.bild && (!f.weg.length || f.ausflug)) {
       const an = a.zustand === 'arbeitet' && !meeting;
-      slot.bild.emissiveIntensity = lerp(slot.bild.emissiveIntensity, an ? 1.05 : a.zustand === 'bereit' ? 0.3 : 0.0, dt * 3);
+      slot.bild.emissiveIntensity = lerp(slot.bild.emissiveIntensity, an ? 1.05 : a.schlaeft ? 0.02 : a.zustand === 'bereit' ? 0.3 : 0.0, a.schlaeft ? 1 : dt * 3);
       if (an) { slot.tex.offset.y -= dt * 0.12; if (!f.ausflug) arbeitend++; f.emitT -= dt; if (f.emitT <= 0 && !f.ausflug) { f.emitT = 0.35 + rnd() * 0.4; _w.copy(slot.monitor).add(raumObjekte[(f.stamm && f.stamm.key) || f.raum].gruppe.position); _w.x += (rnd() - .5) * 0.8; emit(_w, _c.setHex(RAUM[a.abteilung] ? RAUM[a.abteilung].farbe : 0x3ee08f).multiplyScalar(1.3), new THREE.Vector3((rnd() - .5) * .15, 0.7 + rnd() * .4, (rnd() - .5) * .15), 1.5 + rnd() * .6); } }
     }
   }
@@ -2008,14 +2025,104 @@ function verdichten() {
   return { teile: weg.length, bloecke: gruppen.size };
 }
 
+
+// ================================================================ Limit-Tanks (Marvin 22.12.: Variante A, zeigen Codex, weil die Claude-App ihre Limits nicht herausgibt)
+// Füllstand = was noch frei ist. null heißt: noch keine Daten, dann bleibt der Tank leer und grau und niemand schläft.
+const LIMIT = { kurz: null, lang: null, kurzAb: '', langAb: '' };
+if (DEMO && P.has('f')) Object.assign(LIMIT, { fest: true, kurz: +P.get('f'), lang: +(P.get('w') ?? 38), kurzAb: '04:40', langAb: 'Do 09:00' });
+const limitFarbe = frei => frei <= 15 ? 0xff5d6c : frei <= 35 ? 0xffc845 : 0x3ee08f;
+const codexLeer = () => (LIMIT.kurz !== null && LIMIT.kurz <= 0) || (LIMIT.lang !== null && LIMIT.lang <= 0);
+const tanks = [];
+let warLeer = false;
+function limitZeit(ms) { return new Date(ms).toLocaleString('de-DE', ms - Date.now() < 86400000 ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', hour: '2-digit', minute: '2-digit' }).replace('.,', ''); }
+function limitsSetzen(l) { // l: { kurz: { prozent, reset }, lang: { … } } mit belegten Prozent, oder null
+  if (!LIMIT.fest) for (const k of ['kurz', 'lang']) {
+    const w = l && l[k], da = w && typeof w.prozent === 'number';
+    const vorbei = da && w.reset && w.reset * 1000 < Date.now(); // Fenster ist schon zurückgesetzt
+    LIMIT[k] = !da ? null : vorbei ? 100 : Math.max(0, Math.min(100, 100 - w.prozent));
+    LIMIT[k + 'Ab'] = da && w.reset && !vorbei ? limitZeit(w.reset * 1000) : '';
+  }
+  tanks.forEach(t => t.setzen());
+  const leer = codexLeer(); if (leer !== warLeer) { warLeer = leer; tageszeit(); holen(); }
+}
+function tank(o) { // o: x, z, titel, werte() liefert { frei, ab }
+  const g = new THREE.Group(), r = 1.75, h = 5.2, y0 = r * 0.63, eng = innerWidth < 760;
+  const metall = mat(METALL, { metalness: 0.4, roughness: 0.4 }), dunkel = mat(0x343a50);
+  zyl(r * 1.42, r * 1.55, r * 0.22, 8, mat(0xb8b2a6), 0, r * 0.11, 0, g);
+  zyl(r * 1.16, r * 1.26, r * 0.34, 8, dunkel, 0, r * 0.39, 0, g);
+  zyl(r * 1.2, r * 1.2, r * 0.09, 8, metall, 0, r * 0.58, 0, g);
+  zyl(r * 1.2, r * 1.2, r * 0.09, 8, metall, 0, y0 + h + r * 0.045, 0, g);
+  zyl(r * 1.02, r * 1.2, r * 0.34, 8, dunkel, 0, y0 + h + r * 0.26, 0, g);
+  zyl(r * 0.5, r * 0.62, r * 0.16, 8, mat(DUNKEL), 0, y0 + h + r * 0.51, 0, g);
+  // Vier Streben und die Skala: ein Strich je Viertel
+  for (let i = 0; i < 4; i++) { const a = i / 4 * Math.PI * 2 + Math.PI / 8; box(r * 0.09, h, r * 0.09, metall, Math.cos(a) * r * 1.06, y0 + h / 2, Math.sin(a) * r * 1.06, g).rotation.y = -a; }
+  for (let i = 1; i < 4; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.02, r * 0.018, 4, 8), mat(0xe9edf8, { transparent: true, opacity: 0.55 })); ring.rotation.set(Math.PI / 2, 0, Math.PI / 8); ring.position.y = y0 + h * i / 4; ring.userData.ohneKante = true; g.add(ring); }
+  kanten(g);
+  const dyn = new THREE.Group(); dyn.userData.dyn = true; g.add(dyn);
+  const glasM = new THREE.MeshStandardMaterial({ color: 0xbfe0ff, transparent: true, opacity: 0.07, roughness: 0.35, metalness: 0, flatShading: true, side: THREE.DoubleSide, depthWrite: false });
+  const glas = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 8, 1, true), glasM); glas.position.y = y0 + h / 2; glas.renderOrder = 5; dyn.add(glas);
+  const gk = new THREE.LineSegments(new THREE.EdgesGeometry(glas.geometry, 20), new THREE.LineBasicMaterial({ color: 0xe6f2ff, transparent: true, opacity: 0.4 })); gk.position.copy(glas.position); dyn.add(gk);
+  for (const [w, b, op] of [[0.5, 0.14, 0.3], [0.78, 0.05, 0.22]]) { // Glanzstreifen auf der Kameraseite
+    const gl = new THREE.Mesh(new THREE.PlaneGeometry(r * b, h * 0.8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: op, depthWrite: false })), a = Math.PI / 4 + w;
+    gl.position.set(Math.cos(a) * r * 1.03, y0 + h * 0.52, Math.sin(a) * r * 1.03); gl.rotation.y = Math.PI / 2 - a; gl.renderOrder = 6; dyn.add(gl);
+  }
+  // Füllung: Höhe 1, wird auf den Stand gestreckt
+  const voll = new THREE.Group(), rr = r * 0.93; dyn.add(voll);
+  const flM = new THREE.MeshStandardMaterial({ emissiveIntensity: 0.6, transparent: true, opacity: 0.94, roughness: 0.6, flatShading: true }), aufM = new THREE.MeshStandardMaterial({ emissiveIntensity: 0.85, roughness: 0.6 }), blM = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8 });
+  const fl = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, 1, 8, 1), flM); fl.renderOrder = 2; voll.add(fl);
+  const auf = new THREE.Mesh(new THREE.CylinderGeometry(rr * 1.005, rr * 1.005, r * 0.05, 8), aufM); auf.renderOrder = 3; voll.add(auf);
+  const blasen = []; for (let i = 0; i < 9; i++) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(r * (0.04 + (i % 3) * 0.022), 0), blM); b.position.set(Math.cos(i * 2.4) * rr, 0, Math.sin(i * 2.4) * rr); b.renderOrder = 4; voll.add(b); blasen.push(b); }
+  const scheinM = new THREE.MeshBasicMaterial({ map: TEX.punkt, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false }), schein = new THREE.Mesh(new THREE.CircleGeometry(r * 3.4, 24), scheinM); schein.rotation.x = -Math.PI / 2; schein.position.y = 0.05; voll.add(schein);
+  const rest = new THREE.Mesh(new THREE.TorusGeometry(r * 0.95, r * 0.03, 4, 8), leucht(0xff5d6c, 1.1)); rest.rotation.set(Math.PI / 2, 0, Math.PI / 8); rest.position.y = y0 + r * 0.05; dyn.add(rest);
+  // Blitz über dem Deckel
+  const form = new THREE.Shape([[0.1, 1], [-0.42, -0.12], [-0.04, -0.12], [-0.16, -1], [0.42, 0.2], [0.04, 0.2], [0.3, 1]].map(([x, y]) => new THREE.Vector2(x * r * 0.62, y * r * 0.62)));
+  const blitzM = new THREE.MeshStandardMaterial({ flatShading: true, roughness: 0.3 }), blitz = new THREE.Mesh(new THREE.ExtrudeGeometry(form, { depth: r * 0.16, bevelEnabled: false }), blitzM); blitz.geometry.translate(0, 0, -r * 0.08); dyn.add(kanten(blitz));
+  const el = document.createElement('div'); el.className = 'schild tank' + (eng ? ' klein' : '');
+  const nm = document.createElement('b'), wert = document.createElement('strong'), ab = document.createElement('em'); nm.textContent = eng ? o.kurzTitel : 'Codex ' + o.titel; el.append(nm, wert, ab);
+  const ob = new CSS2DObject(el); ob.position.set(r * 1.1, 0, r * 1.1); ob.center.set(eng && o.links ? 0.8 : 0.5, 0); g.add(ob);
+  let ziel = 0, ist = 0;
+  animiert.push(t => {
+    ist += (ziel - ist) * 0.06; const fh = Math.max(0.05, h * ist / 100);
+    fl.scale.y = fh; fl.position.y = y0 + fh / 2; auf.position.y = y0 + fh;
+    auf.rotation.x = Math.sin(t * 1.3 + o.x) * 0.025; auf.rotation.z = Math.cos(t * 1.1 + o.x) * 0.025;
+    blasen.forEach((b, i) => { const k = (t * (0.1 + i % 3 * 0.04) + i * 0.37) % 1; b.position.y = y0 + k * fh; });
+    blitz.position.y = y0 + h + r * 1.4 + Math.sin(t * 1.4 + o.x) * r * 0.06; blitz.rotation.y = Math.PI / 4 + Math.sin(t * 0.7 + o.x) * 0.45;
+  });
+  function setzen() {
+    const { frei, ab: zeit } = o.werte(), da = frei !== null, leer = da && frei <= 0, farbe = da ? limitFarbe(frei) : 0x9aa3b8, satt = da && frei > 15 && frei <= 35 ? 0xffa200 : farbe;
+    voll.visible = da && !leer; rest.visible = leer; if (!ist) ist = frei || 0; ziel = frei || 0;
+    flM.color.setHex(mix(satt, 0x000000, 0.62)); flM.emissive.setHex(satt); aufM.color.setHex(mix(satt, 0x000000, 0.35)); aufM.emissive.setHex(satt); blM.color.setHex(mix(farbe, 0xffffff, 0.7)); scheinM.color.setHex(farbe);
+    const bf = da && !leer ? farbe : 0xc3c9da; blitzM.color.setHex(bf); blitzM.emissive.setHex(bf); blitzM.emissiveIntensity = da && !leer ? 1.15 : 0.25;
+    el.style.setProperty('--c', hex(farbe)); wert.textContent = !da ? 'noch keine Daten' : leer ? 'leer' : Math.round(frei) + ' % frei';
+    ab.textContent = da && zeit ? (leer ? (eng ? 'weiter ' : 'geht weiter ') : (eng ? 'voll ' : 'wieder voll ')) + zeit : ''; ab.hidden = !ab.textContent;
+  }
+  setzen(); g.position.set(o.x, -0.8, o.z); szene.add(g); tanks.push({ setzen });
+}
+function baueTanks() {
+  // Platz schaffen: Bäume im Vorgarten weichen zwei Tanks und drei kleinen Büschen
+  const eng = innerWidth < 760, vorn = o => o.position.z > HT / 2 - 1 && o.position.x > -13.5 && o.position.x < 18 && Math.abs(o.position.x) > 2.5;
+  szene.children.filter(o => o.isGroup && Math.abs(o.position.y + 0.8) < 0.01 && vorn(o)).forEach(o => szene.remove(o));
+  for (const [x, z, k] of eng ? [] : [[-11.6, 4.2, 1.1], [11.4, 4.6, 1.2], [10.2, 7.6, 0.8]]) {
+    const b = new THREE.Group();
+    [[0, 0.4, 0, 0.75], [0.6, 0.3, 0.2, 0.5], [-0.5, 0.28, 0.3, 0.45]].forEach(([a, y, c, q], i) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(q, 0), mat([0x4aa56a, 0x5fbf7c, 0x3fae6a][i])); m.position.set(a, y, c); m.castShadow = SCHATTEN; b.add(m); });
+    b.scale.setScalar(k); b.position.set(x, -0.8, HT / 2 + z); szene.add(kanten(b, KANTE, 30));
+  }
+  // Ist auch die Woche leer, zählt für beide die spätere Uhrzeit
+  const wocheLeer = () => LIMIT.lang !== null && LIMIT.lang <= 0;
+  tank({ x: eng ? 4.9 : -6.9, z: HT / 2 + (eng ? 5 : 5.4), titel: '5 Stunden', kurzTitel: '5 h', links: true, werte: () => ({ frei: LIMIT.kurz, ab: LIMIT.kurz !== null && LIMIT.kurz <= 0 && wocheLeer() ? LIMIT.langAb : LIMIT.kurzAb }) });
+  tank({ x: eng ? 13.2 : 6.6, z: HT / 2 + 5, titel: 'Woche', kurzTitel: 'Woche', werte: () => ({ frei: LIMIT.lang, ab: LIMIT.langAb }) });
+}
+
 // ================================================================ Start
-baueInsel(); baueHaus(); RAEUME.forEach(baueRaum); console.log('verdichtet', verdichten());
+const KB = { THREE, szene, box, zyl, mat, leucht, mix, kanten, CSS2DObject, leinwand, animiert, laternen, raumLampen, SCHATTEN, rnd, zackig, TEX, kristall, HOLZ, raumObjekte, FOLGEN, waehleFolge: f => window.__neu?.folge(f) };
+krummBau = krummBauen(KB);
+baueInsel(); baueHaus(); RAEUME.forEach(baueRaum); baueTanks(); if (VAR === 'b') { krummBau.insel(...FI); if (HOCH) krummBau.zollstock(new THREE.Vector3(FI[0] - 13, -.55, 25), new THREE.Vector3(FI[0] - 10, -.55, FI[1] - 14)); else krummBau.zollstock(new THREE.Vector3(HB / 2 + 5, -.55, FI[1] + 2), new THREE.Vector3(FI[0] - 16.6, -.55, FI[1] + 1)); szene.children.filter(o => o.isGroup && Math.abs(o.position.y + 0.8) < 0.01 && o.position.x > HB / 2 && Math.abs(o.position.z - FI[1] - 2) < 8).forEach(o => szene.remove(o)); } console.log('verdichtet', verdichten());
 // Was sich bewegt, wirft keinen Schatten in die (selten neu gezeichnete) Schattenkarte, sonst bleibt ein eingefrorener Schatten zurück
 szene.traverse(o => { if (o.isMesh && o.castShadow) for (let x = o; x; x = x.parent) if (x.userData.dyn) { o.castShadow = false; break; } });
 tageszeit(); schattenNeu();
 setInterval(tageszeit, 60000);
 setInterval(() => { uhrEl.textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }, 1000);
-let zielZoom = innerWidth < innerHeight ? 1.45 : LEICHT ? 0.85 : 0.84;
+let zielZoom = innerWidth < innerHeight ? (VAR === 'b' ? .92 : 1.3) : VAR === 'b' ? Math.max(.34, Math.min(.6, .6 * (innerWidth - 386) / 1534 * 1010 / innerHeight)) : VAR === 'c' ? 0.8 : 0.92;
 if (P.get('zoom')) zielZoom = +P.get('zoom');
 if (P.get('raum') && RAUM[P.get('raum')]) { const m = raumMitte(RAUM[P.get('raum')]); const d = m.clone().sub(steuer.target); steuer.target.add(d); kamera.position.add(d); }
 { const v = freiVersatz(zielZoom, false); steuer.target.add(v); kamera.position.add(v); }
@@ -2026,6 +2133,6 @@ holen().then(() => {
 });
 setInterval(() => { if (!document.hidden) holen(); }, ABFRAGE_MS);
 schleife();
-window.__haus = { panelZu, daten: () => daten, figuren, kamera, steuer, renderer, szene, Ton, waehle, zeigeGeister, zeigeRaum, besprechungZeigen, offeneBeschluesse: () => protokoll && protokoll.tisch && protokoll.tisch.threads ? protokoll.tisch.threads.filter(g => g.beschluss !== 'laeuft' && !g.gegeben).length : null, drehe, startAnsicht, meetingKnopf: knopf, RAEUME, hex, meeting: () => meeting, fertigePrompts, abgeholtAlle };
+window.__haus = { panelZu, limitsSetzen, limits: LIMIT, daten: () => daten, figuren, kamera, steuer, renderer, szene, Ton, waehle, zeigeGeister, zeigeRaum, besprechungZeigen, offeneBeschluesse: () => protokoll && protokoll.tisch && protokoll.tisch.threads ? protokoll.tisch.threads.filter(g => g.beschluss !== 'laeuft' && !g.gegeben).length : null, drehe, startAnsicht, meetingKnopf: knopf, RAEUME, hex, meeting: () => meeting, fertigePrompts, abgeholtAlle };
 ui().start?.();
-if (!window.__handy) { const erst = setInterval(() => { if (!daten) return; clearInterval(erst); if (!gewaehlt && !gewaehlterRaum && !meeting) besprechungZeigen(); }, 400); } // nach dem Öffnen steht der Stand sofort da
+window.__neu?.start({ RAUM, daten: () => daten, FOLGEN, panelZu, orte: krummBau.orte, el, zeigeRaum, waehle, fliegeZu, FI, THREE, raumMitte });

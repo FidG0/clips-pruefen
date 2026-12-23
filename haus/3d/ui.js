@@ -139,6 +139,7 @@ async function tokensHolen() {
     tok = await r.json();
   } catch { if (!tok || tok.laedt) tok = { fehler: true }; }
   if (tok && tok.laedt) setTimeout(tokensHolen, 2500);
+  if (tok && !tok.laedt && !tok.fehler) H().limitsSetzen?.(tok.codex_limit || null);
   raeume(); verbrauch();
 }
 const daten = () => (H().daten ? H().daten() : null) || { agenten: [], zaehler: {}, geister: [] };
@@ -184,7 +185,7 @@ function raeume() {
     if (n && k !== 'lounge' && k !== 'empfang' && k !== 'mitte') aktiv += n;
   }
   const z = d.zaehler || {}, kurz = $('raeume-summe');
-  if (kurz) kurz.textContent = aktiv + ' aktiv' + (z.braucht_dich ? ', ' + z.braucht_dich + ' wartet' : '');
+  if (kurz) kurz.textContent = (z.schlaeft ? (z.arbeitet || 0) + ' aktiv, ' + z.schlaeft + ' schlafen' : aktiv + ' aktiv') + (z.braucht_dich ? ', ' + z.braucht_dich + ' wartet' : '');
 }
 
 // ---------------------------------------------------------------- Live
@@ -203,6 +204,7 @@ function auftragText(a) {
   return t ? t.slice(0, 80) : 'Auftrag ohne Titel';
 }
 function geradeText(a) {
+  if (a.schlaeft) return 'schläft, bis das Limit wieder voll ist';
   if (a.zustand === 'braucht_dich') return 'wartet auf deine Antwort';
   if (a.zustand === 'bereit' || a.zustand === 'fertig') return 'ist fertig und wartet auf den nächsten Auftrag';
   const was = glatt(a.jetzt || ''), wie = TAETIGKEIT[a.taetigkeit];
@@ -226,7 +228,7 @@ function live() {
   }
   if (!alle.length) box.append(el('p', 'leer-text', 'Gerade arbeitet niemand. Sobald ein Agent loslegt, siehst du es hier.'));
   const kurz = document.querySelector('[data-teil="live"] .teil-kopf small');
-  if (kurz) kurz.textContent = alle.length ? alle.length + (alle.length === 1 ? ' Agent' : ' Agenten') : 'ruhig';
+  if (kurz) kurz.textContent = alle.some(a => a.schlaeft) ? alle.filter(a => !a.schlaeft).length + ' wach' : alle.length ? alle.length + (alle.length === 1 ? ' Agent' : ' Agenten') : 'ruhig';
 }
 
 // ---------------------------------------------------------------- Verbrauch
@@ -313,13 +315,13 @@ function verbrauch() {
   // Grenzen (wird unten mit den Kacheln nach oben unter die Kopfzahl gestellt, damit nichts Wichtiges erst beim Scrollen kommt)
   const abHier = box.children.length;
   box.append(abschnitt('Grenzen'));
+  const farbeFrei = p => p <= 15 ? 'var(--rot)' : p <= 35 ? 'var(--gelb)' : 'var(--gruen)';
+  // Überall steht, was noch frei ist, genau wie an den Tanks
+  const grenze = (txt, frei, ab) => { const z = el('div', 'stat-zeile'), leer = frei <= 0; z.append(el('span', null, txt), el('b', null, leer ? 'leer' : Math.round(frei) + ' % frei')); if (ab) z.append(el('em', null, (leer ? 'weiter ' : 'voll ') + ab)); box.append(z, leer ? el('div', 'balken') : balken(frei / 100, farbeFrei(frei))); };
   const lim = t.codex_limit || {};
   for (const [k, txt] of [['kurz', 'Codex 5 h'], ['lang', 'Codex Woche']]) {
     const l = lim[k]; if (!l || l.prozent == null || (l.reset && l.reset * 1000 < Date.now())) continue;   // abgelaufenes Fenster ist zurückgesetzt
-    const p = Math.round(l.prozent), z = el('div', 'stat-zeile'); z.append(el('span', null, txt), el('b', null, p + ' % belegt'));   // used_percent: belegt, nicht frei
-    const frei = l.reset ? new Date(l.reset * 1000) : null;
-    if (frei) z.append(el('em', null, 'ab ' + frei.toLocaleString('de-DE', frei - Date.now() < 86400000 ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', hour: '2-digit', minute: '2-digit' })));
-    box.append(z, balken(p / 100, p >= 85 ? 'var(--rot)' : p >= 65 ? 'var(--gelb)' : 'var(--gruen)'));
+    grenze(txt, 100 - l.prozent, l.reset ? new Date(l.reset * 1000).toLocaleString('de-DE', l.reset * 1000 - Date.now() < 86400000 ? { hour: '2-digit', minute: '2-digit' } : { weekday: 'short', hour: '2-digit', minute: '2-digit' }).replace('.,', '') : '');
   }
   box.append(el('p', 'stat-hinweis', 'Claude schreibt seine Grenzen nicht in die lokalen Protokolle. Die Auslastung steht in der Claude-App unter Einstellungen, Nutzung.'));
   // Kacheln
