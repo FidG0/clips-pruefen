@@ -14,7 +14,7 @@ jobs:
     env:
       SUPABASE_SECRET: ${{ secrets.SUPABASE_SECRET }}
       BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
-      BUFFER_LIVE: ${{ secrets.BUFFER_LIVE }}
+      BUFFER_LIVE: "nein"   # 22.12.: keine Stream-Clips mehr. Vorher: ${{ secrets.BUFFER_LIVE }}
     steps:
       - uses: actions/checkout@v4
       - name: Planen

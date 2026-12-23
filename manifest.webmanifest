@@ -1,8 +1,8 @@
 {
   "id": "/clips-pruefen/",
-  "name": "Clipwreck",
-  "short_name": "Clipwreck",
-  "description": "Clips prüfen, freigeben und Posting im Blick, auch wenn der PC aus ist.",
+  "name": "Krumm gebaut",
+  "short_name": "Krumm",
+  "description": "Stand und Texte der Krumm-Folgen, auch wenn der PC aus ist.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
