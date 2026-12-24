@@ -15,8 +15,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Agenten-Haus">
-<!-- Das 3D-Haus ist dieselbe Datei wie am PC (Clips-Pipeline\agenten-haus\web), Stand 17.12. Daten kommen am Handy aus dem Supabase-Spiegel (haus/spiegel.js). -->
+<!-- Das 3D-Haus ist dieselbe Datei wie am PC (Clips-Pipeline\agenten-haus\web), Stand 23.12. Daten kommen am Handy aus dem Supabase-Spiegel (haus/spiegel.js). -->
 <link rel="stylesheet" href="haus/3d/haus.css">
+<link rel="stylesheet" href="haus/3d/neu.css">
 <link rel="stylesheet" href="haus/handy.css">
 <script type="importmap">
 { "imports": {
@@ -51,12 +52,14 @@
   <dl>
     <dt>Figur antippen</dt><dd>Kamera fliegt hin, die Karte zeigt live, was sie macht.</dd>
     <dt>Wischen</dt><dd>ein Finger dreht, zwei Finger zoomen und schieben.</dd>
+    <dt>Krumm gebaut</dt><dd>Die Karten über der Leiste zeigen jede Folge. Antippen für Stand, Titel und Beschreibung zum Kopieren. Videos spielen nur am PC.</dd>
+    <dt>Knöpfe oben</dt><dd>Orange heißt: Da wartet etwas auf dich. Antippen führt direkt hin.</dd>
     <dt>Leiste unten</dt><dd>Agenten, Änderungen, Besprechung, Zahlen und neuer Auftrag als Liste. „Im Haus“ fliegt zur Figur.</dd>
     <dt>Zum Thread</dt><dd>öffnet den Thread oder die Sitzung, auch am Handy. Codex öffnet die Codex-App.</dd>
     <dt>Kopieren und hinspringen</dt><dd>kopiert deinen Text und öffnet den Thread, dort einfügen.</dd>
-    <dt>Wolken-Geister</dt><dd>sind Cloud-Threads mit Pull Request. Antippen für die Liste.</dd>
+    <dt>Leuchtende Tanks</dt><dd>zeigen, wie viel von deinem Codex-Limit noch frei ist: links 5 Stunden, rechts die Woche.</dd>
     <dt>Besprechung</dt><dd>alle berichten, das Haus prüft Liegengebliebenes und Vergessenes, ChatGPT schärft neue Masterprompts, dann verteilst du sie.</dd>
-    <dt>Knöpfe</dt><dd>Pfeile drehen, Haus zeigt alles, Auge lässt langsam kreisen.</dd>
+    <dt>Haus-Knopf</dt><dd>zeigt wieder alles.</dd>
     <dt>PC aus</dt><dd>Du siehst den letzten Stand vom PC. Aufträge landen in der Warteschlange und laufen, sobald er an ist.</dd>
     <dt>Glocke</dt><dd>meldet dich, wenn jemand auf dich wartet, solange die App offen ist.</dd>
   </dl>
@@ -115,6 +118,7 @@
 
 <script src="haus/vendor/supabase-2.45.4.js"></script>
 <script src="haus/spiegel.js"></script>
+<script src="haus/3d/neu.js"></script>
 <script type="module" src="haus/3d/ui.js"></script>
 <script type="module" src="haus/3d/haus.js"></script>
 <script src="haus/blatt.js" defer></script>
