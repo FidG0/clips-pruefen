@@ -11,4 +11,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - working-directory: automation
-        run: python3 -m unittest -v test_automation.py
+        run: python3 -m unittest -v test_automation.py test_studio.py

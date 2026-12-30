@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Krumm Studio</title>
+<!--KOPF-->
+<link rel="icon" href="icons/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="icons/clipwreck-180.png">
+<link rel="manifest" href="studio.webmanifest">
+<!--/KOPF-->
+<meta name="theme-color" content="#121a2d">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+/* Krumm Studio (31.12.2026): alle Kanäle auf einen Blick. Zahlen kommen aus info.studio (automation/studio.py), nur mit Login. */
+:root{color-scheme:dark;--grund:#121a2d;--feld:#1c2742;--feld2:#273454;--linie:#33426a;--ink:#f6f1e6;--leise:#aab6d3;
+  --gelb:#ffcf3f;--gelb-ink:#1a1503;--yt:#e8573f;--tt:#00a888;--ig:#b668d8;--fb:#4f8df5;--sc:#e9d62c;--gut:#5fd38d;--warn:#ffb14a;--rund:18px}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:70px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--grund);color:var(--ink);font:16px/1.5 Archivo,"Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+h1,h2,h3,p{margin:0}
+h1{font-size:32px;line-height:1.05;font-weight:800;font-stretch:112%}
+h2{font-size:21px;line-height:1.15;font-weight:750;font-stretch:108%}
+h3{font-size:16px;font-weight:700}
+.zahl{font-variant-numeric:tabular-nums;font-weight:750;font-stretch:106%}
+.leise{color:var(--leise)}.klein{font-size:14px;line-height:1.4}
+h1,h2,h3,.t,.untertitel{overflow-wrap:anywhere}
+p.klein>a{display:inline-block;padding:12px 0}
+a{color:var(--gelb)}img{max-width:100%;display:block}
+button,input,textarea,select{font:inherit;color:inherit}
+button:disabled{opacity:.6;cursor:default}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent;background:none;border:0;padding:0;text-align:inherit}
+:focus-visible{outline:3px solid var(--gelb);outline-offset:2px;border-radius:8px}
+main{max-width:1120px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) 24px max(16px,env(safe-area-inset-left))}
+section{margin-top:30px}
+.kopfz{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
+.kopfz button,.textknopf{color:var(--gelb);font-weight:650;min-height:44px;padding:0 4px}
+.feld{background:var(--feld);border-radius:var(--rund)}
+.pad{padding:16px}
+/* Hero */
+#hero{position:relative;margin:0 calc(50% - 50vw);background:#22335c;overflow:hidden}
+#hero>svg{display:block;width:100%;height:min(100vw,440px)}
+#hero .txt{position:absolute;left:max(16px,calc(50vw - 544px));top:calc(14px + env(safe-area-inset-top));max-width:min(190px,46vw);pointer-events:none}
+#hero .gross{font-size:clamp(40px,12vw,64px);line-height:.95;font-weight:800;font-stretch:104%;letter-spacing:-.02em;margin-top:14px;white-space:nowrap}
+#hero .txt p{font-size:15px;line-height:1.35}
+.marke{display:flex;gap:8px;align-items:center;font-weight:750;font-stretch:110%}
+.fenster{cursor:pointer}
+@keyframes an{0%,30%{opacity:.15}45%{opacity:.9}55%{opacity:.3}100%{opacity:1}}
+.an{animation:an .9s both}
+#standzeile{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:48px;font-size:14px;color:var(--leise)}
+.rund{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--feld);flex:none}
+.dreht svg{animation:dreh 1s linear infinite}@keyframes dreh{to{transform:rotate(360deg)}}
+.lage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 calc(50% - 50vw);padding:14px max(16px,calc(50vw - 544px));background:var(--feld);gap:12px}
+.lage b{display:block;font-size:20px;line-height:1.2;white-space:nowrap}.lage span{font-size:13px;line-height:1.25;color:var(--leise);display:block}
+/* Konten */
+.konto{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:13px 16px;width:100%;text-decoration:none;color:inherit;min-height:70px}
+.konto+.konto{border-top:1px solid var(--linie)}
+.konto .rechts{text-align:right}.konto .zahl{font-size:21px;line-height:1.15}
+.logo{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;color:#fff}
+.plus{color:var(--gut);font-weight:650}
+/* Streifen mit Titelbildern */
+.streifen{display:flex;align-items:flex-start;gap:12px;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -16px;padding:2px 16px 8px;scrollbar-width:none}
+.streifen::-webkit-scrollbar{display:none}
+.streifen>*{flex:0 0 132px;scroll-snap-align:start;scroll-margin-left:16px}
+.bild{position:relative;aspect-ratio:9/16;border-radius:14px;overflow:hidden;background:var(--feld2);display:block;width:100%}
+.bild img{width:100%;height:100%;object-fit:cover}
+.bild .leer{position:absolute;inset:0;display:grid;place-items:center;padding:8px;text-align:center;font-size:14px;line-height:1.2;color:var(--ink);font-weight:700;overflow-wrap:anywhere;overflow:hidden;background:linear-gradient(#31528a,#8cc9c0 62%,#ffcf3f 62.5%,#e9a31f)}
+.bild .leer.frei{background:none;color:var(--leise);box-shadow:inset 0 0 0 2px var(--linie);border-radius:7px}
+.bild .marke2{position:absolute;left:7px;top:7px;background:var(--grund);border-radius:8px;padding:3px 8px;font-size:13px;font-weight:700}
+.bild .unten{position:absolute;inset:auto 0 0 0;padding:34px 9px 8px;background:linear-gradient(#0000,#0b1120e6);font-weight:750;font-size:17px;font-variant-numeric:tabular-nums}
+.untertitel{font-size:14px;line-height:1.28;margin-top:7px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+/* Frage */
+.frage{background:var(--gelb);color:var(--gelb-ink);border-radius:var(--rund);display:grid;grid-template-columns:104px 1fr;gap:14px;padding:12px;align-items:center}
+.frage .bild{border-radius:11px}
+.knopf{min-height:46px;border-radius:12px;padding:0 15px;font-weight:700;background:var(--feld2);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink)}
+.knopf.haupt{background:var(--gelb);color:var(--gelb-ink)}
+.frage .knopf{padding:8px 13px;line-height:1.2;background:var(--gelb-ink);color:var(--gelb)}
+.reihe{display:flex;flex-wrap:wrap;gap:8px}
+/* Erkenntnis */
+.fund{display:grid;grid-template-columns:auto 1fr;gap:14px;padding:14px 16px;align-items:center}
+.fund+.fund{border-top:1px solid var(--linie)}
+.fund b.zahl{font-size:25px;line-height:1;color:var(--gelb);min-width:74px}
+/* Buchungen */
+.buchung{display:grid;grid-template-columns:42px 1fr auto;gap:12px;align-items:center;width:100%;padding:9px 16px;min-height:80px}
+.buchung+.buchung{border-top:1px solid var(--linie)}
+.buchung .bild{border-radius:7px}
+.buchung .t{font-weight:650;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mini{display:flex;gap:2px;height:6px;border-radius:3px;overflow:hidden;margin-top:5px;width:84px;margin-left:auto}
+.mini i{display:block;height:100%;border-radius:2px}
+/* Filter */
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:4px 16px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:44px;padding:0 15px;border-radius:22px;background:var(--feld);font-weight:650;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--grund)}
+input,textarea,select{width:100%;background:var(--feld);border:1px solid var(--linie);border-radius:12px;min-height:46px;padding:10px 13px;font-size:16px}
+textarea{min-height:92px;resize:vertical}
+.gitter{display:grid;align-items:start;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:16px 10px}
+/* Kalender */
+.tage{display:flex;gap:6px;overflow-x:auto;margin:0 -16px;padding:10px 16px;scrollbar-width:none;position:sticky;top:0;background:var(--grund);z-index:3}.tage::-webkit-scrollbar{display:none}
+.tagk{flex:0 0 50px;text-align:center;border-radius:14px;padding:7px 0 8px;background:var(--feld);font-size:13px;line-height:1.2}
+.tagk b{display:block;font-size:19px}.tagk.heute{background:var(--gelb);color:var(--gelb-ink)}
+.tagk .p{display:flex;gap:3px;justify-content:center;margin-top:5px;height:6px}.tagk .p i{width:6px;height:6px;border-radius:50%;background:currentColor}.tagk .p i.off{background:none;box-shadow:inset 0 0 0 1.5px currentColor;opacity:.75}
+.tag{scroll-margin-top:100px}.tag>h2{margin:26px 0 10px}
+.termin{display:grid;grid-template-columns:52px 46px 1fr;gap:12px;align-items:center;padding:10px 14px;width:100%;min-height:82px}
+.termin+.termin{border-top:1px solid var(--linie)}
+.termin .bild{border-radius:7px}.termin .leer{font-size:22px}
+.stand{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--leise)}
+.stand svg{flex:none}
+/* Diagramme */
+.dia{position:relative;padding:16px 16px 12px}
+.dia svg{display:block;width:100%;overflow:visible}
+.dia text{fill:var(--leise);font-size:12px;font-variant-numeric:tabular-nums}
+.dia text.stark{fill:var(--ink);font-weight:700;font-size:13px}
+.tipp{position:absolute;z-index:4;pointer-events:none;background:var(--ink);color:var(--grund);border-radius:10px;padding:7px 10px;font-size:13px;line-height:1.3;max-width:200px;font-weight:600}
+.balken{display:grid;grid-template-columns:92px 1fr 62px;gap:10px;align-items:center;padding:6px 0;font-size:15px}
+.balken .b{height:20px;border-radius:0 4px 4px 0;background:var(--c)}.balken .zahl{text-align:right}
+.weg{height:14px;border-radius:7px;background:var(--feld2);overflow:hidden;margin:8px 0 5px}.weg i{display:block;height:100%;border-radius:7px;background:var(--gelb);min-width:4px}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:9px 6px;border-bottom:1px solid var(--linie);text-align:right;font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left}th{color:var(--leise);font-weight:600}
+.tabelle{overflow-x:auto}
+/* Leiste unten */
+nav{position:fixed;inset:auto 0 0 0;z-index:9;background:#0d1424;display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{flex:1;max-width:130px;min-height:54px;display:grid;justify-items:center;align-content:center;gap:3px;font-size:13px;font-weight:600;color:var(--leise);border-radius:14px}
+nav button[aria-current=page]{color:var(--gelb-ink);background:var(--gelb)}
+/* Folgen-Blatt */
+dialog{border:0;padding:0;margin:0;width:100%;max-width:none;height:100%;max-height:none;background:var(--grund);color:var(--ink)}
+dialog::backdrop{background:#070b15d9}
+dialog .oben{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:var(--grund)}
+dialog .innen{padding:0 16px 40px;max-width:900px;margin:0 auto}
+.film{background:#000;border-radius:var(--rund);overflow:hidden;aspect-ratio:9/16;max-height:68vh;margin:0 auto;display:block}
+.film video,.film iframe,.film img{width:100%;height:100%;border:0;display:block;object-fit:contain}
+.pfz{padding:14px 16px}.pfz+.pfz{border-top:1px solid var(--linie)}
+.pfz .kz{display:flex;align-items:center;gap:10px}.pfz .logo{width:34px;height:34px;border-radius:10px}
+.werte{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:10px;margin-top:10px}
+.werte .zahl{font-size:19px;display:block;line-height:1.2}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));z-index:30;background:var(--ink);color:var(--grund);border-radius:14px;padding:13px 16px;font-weight:600;max-width:520px;margin:auto}
+#login{max-width:400px;margin:12vh auto 0;padding:0 20px;display:grid;gap:12px}
+.hinweis{background:var(--feld2);border-radius:14px;padding:12px 14px;margin-top:12px;font-size:15px}
+@media(min-width:860px){.zwei{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}.zwei>section{margin-top:30px}.gitter{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+ .streifen>*{flex-basis:160px}#blatt .innen{display:grid;grid-template-columns:320px 1fr;gap:28px}#blatt .film{position:sticky;top:70px}#hero>svg{height:430px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<form id="login" hidden>
+  <svg viewBox="0 0 120 120" width="96" height="96" aria-hidden="true"><use href="#haus"/></svg>
+  <h1>Krumm Studio</h1>
+  <p class="leise">Dieselbe Anmeldung wie in der Clips-App.</p>
+  <label>E-Mail<input id="mail" type="email" autocomplete="username" required></label>
+  <label>Passwort<input id="pw" type="password" autocomplete="current-password" required></label>
+  <button class="knopf haupt">Anmelden</button>
+  <p id="lfehler" role="alert"></p>
+</form>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="haus" viewBox="0 0 120 120"><g transform="rotate(9 60 110)"><path d="M78 26l12 7v76H78z" fill="#a86400"/><path d="M34 26h44v83H34z" fill="#ffcf3f"/><path d="M29 18h54v10H29z" fill="#f6f1e6"/><g fill="#1c2742"><path d="M42 37h9v13h-9zM60 37h9v13h-9zM42 58h9v13h-9zM60 58h9v13h-9zM49 109V90q7-8 14 0v19z"/></g></g></symbol>
+  <symbol id="i-youtube" viewBox="0 0 24 24"><path fill="currentColor" d="M22 8.2a3 3 0 0 0-2.1-2.4C18 5.3 12 5.3 12 5.3s-6 0-7.9.5A3 3 0 0 0 2 8.2 31 31 0 0 0 1.700 12a31 31 0 0 0 .3 3.800 3 3 0 0 0 2.100 2.400c1.900.5 7.900.5 7.900.5s6 0 7.900-.5a3 3 0 0 0 2.100-2.400 31 31 0 0 0 .3-3.800 31 31 0 0 0-.3-3.800zM10 15V9l5.200 3z"/></symbol>
+  <symbol id="i-tiktok" viewBox="0 0 24 24"><path fill="currentColor" d="M16.500 3c.4 2.300 1.800 3.700 4 3.900v3a7.600 7.600 0 0 1-4-1.200v6.100a6 6 0 1 1-6.900-5.900v3.200a2.800 2.800 0 1 0 3.700 2.700V3z"/></symbol>
+  <symbol id="i-instagram" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="3.500" y="3.500" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/></g><circle cx="16.900" cy="7.100" r="1.300" fill="currentColor"/></symbol>
+  <symbol id="i-facebook" viewBox="0 0 24 24"><path fill="currentColor" d="M13.500 21v-7.500h2.700l.5-3.200h-3.200V8.300c0-1 .4-1.700 1.800-1.700h1.500V3.800A19 19 0 0 0 14.500 3.700c-2.400 0-4 1.400-4 4v2.600H7.800v3.200h2.700V21z"/></symbol>
+  <symbol id="i-snapchat" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.800c3 0 5 2.100 5 5v2.300c.6.3 1.500-.4 1.900.3.400.8-.9 1.300-1.600 1.700.5 1.900 2 3.200 3.700 3.600-.3 1.200-1.700 1.300-2.700 1.500-.2.500-.1 1.100-.6 1.300-.8.200-1.800-.4-2.900.2-.9.500-1.500 1.300-2.800 1.300s-1.900-.8-2.800-1.300c-1.100-.6-2.100 0-2.900-.2-.5-.2-.4-.8-.6-1.300-1-.2-2.400-.3-2.700-1.500 1.700-.4 3.200-1.700 3.700-3.600-.7-.4-2-.9-1.600-1.700.4-.7 1.300 0 1.900-.3V7.800c0-2.900 2-5 5-5z"/></symbol>
+  <symbol id="n-start" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></symbol>
+  <symbol id="n-folgen" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M6 3.500h12v17H6zM10.500 9v6l4.500-3z"/></symbol>
+  <symbol id="n-kalender" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M4 6h16v14H4zM4 10.500h16M8 3.500V7M16 3.500V7"/></symbol>
+  <symbol id="n-analyse" viewBox="0 0 24 24"><path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M5 20v-6M12 20V5M19 20v-9"/></symbol>
+  <symbol id="n-geld" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.800"/><path d="M15.500 8.800a4.300 4.300 0 1 0 0 6.400M7.500 11h5M7.500 13.300h5"/></g></symbol>
+  <symbol id="i-neu" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round" d="M19.500 12a7.500 7.500 0 1 1-2.300-5.400M19.500 3.500v4h-4"/></symbol>
+</defs></svg>
+<main id="app" hidden></main>
+<nav id="nav" aria-label="Bereiche" hidden></nav>
+<dialog id="blatt" aria-label="Folge"></dialog>
+<div id="toast" role="status" hidden></div>
+<!--DATEN-->
+<script src="haus/vendor/supabase-2.45.4.js"></script>
+<!--/DATEN-->
+<script>
+{
+"use strict";
+// ------------------------------------------------------------------ Grundlagen
+const $ = s => document.querySelector(s), esc = t => String(t ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const VORSCHAU = window.STUDIO_VORSCHAU || null;           // private Vorschau: Daten und Medien liegen bei, kein Login, nichts wird verschickt
+const PF = {
+  youtube:  { name: "YouTube",   farbe: "--yt", konto: "https://www.youtube.com/@krummgebaut", folge: i => `https://www.youtube.com/shorts/${i}` },
+  tiktok:   { name: "TikTok",    farbe: "--tt", konto: "https://www.tiktok.com/@krummgebautofc", folge: i => `https://www.tiktok.com/@krummgebautofc/video/${i}` },
+  instagram:{ name: "Instagram", farbe: "--ig", konto: "https://www.instagram.com/krummgebaut/", folge: i => `https://www.instagram.com/reel/${i}/` },
+  facebook: { name: "Facebook",  farbe: "--fb", konto: "https://www.facebook.com/krummgebaut" },
+  snapchat: { name: "Snapchat",  farbe: "--sc", konto: "https://www.snapchat.com/@krummgebaut" } };
+const DREI = ["youtube", "tiktok", "instagram"], ARTEN = { papier: "Papier", "3d": "3D", roblox: "Roblox" };
+const TZ = "Europe/Berlin", H = 36e5, T = 24 * H;
+const nf = new Intl.NumberFormat("de-DE"), z = n => n == null ? "–" : nf.format(Math.round(n));
+const kurz = n => n == null ? "–" : n >= 1e6 ? (n / 1e6).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " Mio" : z(n);
+const df = o => { const f = new Intl.DateTimeFormat("de-DE", { timeZone: TZ, ...o }); return t => f.format(new Date(t)); };
+const uhr = df({ hour: "2-digit", minute: "2-digit" }), wtag = df({ weekday: "short" }), wtagL = df({ weekday: "long" }), tm = df({ day: "numeric", month: "numeric" }), tmL = df({ day: "numeric", month: "long" }), tagnr = df({ day: "numeric" });
+const isoF = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ }), iso = t => isoF.format(new Date(t));
+const jetzt = () => VORSCHAU?.jetzt ? Date.parse(VORSCHAU.jetzt) : Date.now();
+const tagName = t => { const d = iso(t), h = jetzt(); return d === iso(h) ? "Heute" : d === iso(h + T) ? "Morgen" : d === iso(h - T) ? "Gestern" : `${wtagL(t)}, ${tmL(t)}`; };
+const tagKlein = t => tagName(t).replace(/^(Heute|Morgen|Gestern)$/, w => w.toLowerCase());
+const vor = t => { const m = Math.max(0, Math.round((jetzt() - new Date(t)) / 6e4)); return m < 2 ? "gerade eben" : m < 60 ? `vor ${m} Minuten` : m < 36 * 60 ? `vor ${Math.round(m / 60)} Stunden` : `vor ${Math.round(m / 1440)} Tagen`; };
+const median = a => { a = a.filter(x => x != null).sort((x, y) => x - y); const n = a.length; return n ? (a[(n - 1) >> 1] + a[n >> 1]) / 2 : null; };
+const summe = a => a.reduce((s, x) => s + (x || 0), 0);
+const merk = { lies(k) { try { return JSON.parse(localStorage.getItem("studio-" + k)); } catch { return null; } }, setz(k, v) { try { localStorage.setItem("studio-" + k, JSON.stringify(v)); } catch {} }, weg(k) { try { localStorage.removeItem("studio-" + k); } catch {} } };
+const icon = (n, g = 24) => `<svg width="${g}" height="${g}" aria-hidden="true"><use href="#${n}"/></svg>`;
+const logo = p => `<span class="logo" style="background:var(${PF[p].farbe})${p === "snapchat" ? ";color:#1a1503" : ""}">${icon("i-" + p)}</span>`;
+let toastUhr; const toast = t => { const e = $("#toast"); e.textContent = t; e.hidden = false; clearTimeout(toastUhr); toastUhr = setTimeout(() => e.hidden = true, 5200); };
+
+// ------------------------------------------------------------------ Zustand und abgeleitete Zahlen
+let D = null, sb = null, auftraege = [], offline = false, ansicht = "start", laedt = false;
+const F = { art: "alle", sort: "neu", suche: "", dia: "youtube", tabelle: false, proTag: null };
+const auf = (f, p) => f.pf?.[p]?.aufrufe ?? null;
+const alle = f => DREI.some(p => auf(f, p) != null) ? summe(DREI.map(p => auf(f, p))) : null;
+const reif = f => jetzt() - Date.parse(f.zeit) >= 48 * H && DREI.every(p => !f.pf[p]?.stand || f.pf[p].aufrufe == null || Date.parse(f.pf[p].stand) - Date.parse(f.zeit) >= 44 * H);        // vorher ist eine Zahl kein Urteil
+let MED = VORSCHAU?.medien || {};                              // Kennung -> {b: Titelbild, v: Video, f: Fassung}
+const mediaVon = id => MED[id], online = id => D.folgen.some(f => f.id === id);
+const bildUrl = id => mediaVon(id)?.b || (!VORSCHAU && id && online(id) ? `https://i.ytimg.com/vi/${encodeURIComponent(id)}/oar2.jpg` : null);
+const termine = () => {                                           // Vergangenes und Geplantes in einer Liste
+  const fertig = D.folgen.map(f => ({ ...f, online: true, yt: f.id }));
+  return [...fertig, ...D.plan.filter(p => !fertig.some(f => f.id === p.yt)).map(p => ({ ...p, id: p.yt }))].sort((a, b) => Date.parse(a.zeit) - Date.parse(b.zeit));
+};
+const heute = () => termine().filter(t => iso(t.zeit) === iso(jetzt()));
+const fassung = p => mediaVon(p.yt)?.f || "";
+const freigegeben = p => auftraege.some(a => a.text.startsWith("Freigabe") && a.text.includes(`„${p.titel}“`) && a.text.includes(`[${fassung(p)}]`));
+const kritik = p => auftraege.some(a => a.text.startsWith("Wunsch") && a.text.includes(`„${p.titel}“`));
+const wartend = () => D.plan.filter(p => p.stand === "wartet" && !freigegeben(p));
+const ausgeblieben = () => D.plan.filter(p => p.stand === "ausgeblieben");
+
+// ------------------------------------------------------------------ Bausteine
+const bild = (id, titel, innen = "") => { const u = bildUrl(id); return `<span class="bild">${u ? `<span class="leer">${esc(titel)}</span><img src="${esc(u)}" alt="" loading="lazy" style="position:absolute;inset:0">` : `<span class="leer">${esc(titel)}</span>`}${innen}</span>`; };
+const STAND = { online: ["Online", "gut", "M3 8.500l3.200 3.200L13 5"], geplant: ["Überall eingeplant", "ink", "M8 4.500V8l2.500 2"], teilweise: ["Teils eingeplant, Rest folgt", "warn", "M8 4v5M8 11.500v.1"], wartet: ["Wartet auf dein Ja", "gelb", "M8 4v5M8 11.500v.1"], ausgeblieben: ["Nicht erschienen, wird geprüft", "warn", "M8 4v5M8 11.500v.1"], fertig: ["Fertig, noch nicht eingeplant", "ink", "M3 8.500l3.200 3.200L13 5"], offen: ["Noch nicht gebaut", "leise", "M5 8h6"] };
+const standchip = (s, zusatz = "") => { const [t, f, p] = STAND[s] || STAND.offen; return `<span class="stand"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--${f})" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke-width="1.500"/><path d="${p}"/></svg><span>${t}${zusatz}</span></span>`; };
+const oeffner = t => t.id || t.yt ? `data-folge="${esc(t.id || t.yt)}"${t.online ? "" : ` data-plan="${esc(t.zeit)}"`}` : `data-plan="${esc(t.zeit)}"`;
+
+// ------------------------------------------------------------------ Start
+function hero() {
+  const h = heute(), std = +uhr(jetzt()).slice(0, 2), nacht = std < 7 || std >= 18, daemm = std >= 16 && std < 18 || std === 7;
+  const [oben, unten, hinten, vorn] = nacht ? ["#1a2850", "#41558f", "#2c3c6c", "#1b274a"] : daemm ? ["#3b4f8c", "#e98f5f", "#5c5f95", "#2d3660"] : ["#17606f", "#8cc9c0", "#4a9a9c", "#245f6b"];
+  const n = Math.max(4, h.length + (h.length % 2)), reihen = n / 2, fh = reihen > 2 ? 62 : 92, fw = reihen > 2 ? 48 : 60, da = h.filter(t => t.online).length;
+  const hoehe = reihen * (fh + 16) + 74;
+  const fenster = Array.from({ length: n }, (_, i) => {
+    const t = h[i], x = 217 + (i % 2) * (fw + 14) + (reihen > 2 ? 12 : 0), y = 384 - hoehe + 26 + (i >> 1) * (fh + 16);
+    if (!t) return `<rect x="${x}" y="${y}" width="${fw}" height="${fh}" rx="6" fill="#1c2742"/>`;
+    const u = bildUrl(t.id || t.yt);
+    return `<g class="fenster" role="button" tabindex="0" ${oeffner(t)} aria-label="${esc(uhr(t.zeit) + " Uhr, " + t.titel)}"><rect x="${x}" y="${y}" width="${fw}" height="${fh}" rx="6" fill="${t.online ? "#fff3c4" : "#1c2742"}"/>
+      ${u ? `<image class="${t.online ? "an" : ""}" style="animation-delay:${i * .16}s" href="${esc(u)}" x="${x}" y="${y}" width="${fw}" height="${fh}" preserveAspectRatio="xMidYMid slice" clip-path="inset(0 round 6px)" ${t.online ? "" : 'opacity=".42"'}/>` : ""}
+      <rect x="${x}" y="${y}" width="${fw}" height="${fh}" rx="6" fill="none" stroke="#1c2742" stroke-width="4"/>
+      <rect x="${x - 3}" y="${y + fh - 5}" width="${fw + 6}" height="9" rx="2" fill="#f6f1e6"/>
+      ${t.online ? "" : `<rect x="${x + fw / 2 - 23}" y="${y + fh / 2 - 12}" width="46" height="23" rx="7" fill="#f6f1e6"/><text x="${x + fw / 2}" y="${y + fh / 2 + 5}" text-anchor="middle" font-size="14" font-weight="750" fill="#1c2742">${uhr(t.zeit)}</text>`}</g>`; }).join("");
+  const sterne = nacht ? [[24, 222], [112, 246], [150, 226], [186, 30], [372, 26], [388, 118], [204, 150], [14, 300], [130, 300]].filter(([x, y]) => innerWidth >= 400 || x > 180 || y > 260).map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${1 + i % 3 * .6}" fill="#f6f1e6" opacity=".8"/>`).join("") : "";
+  const gesamt = summe(DREI.map(p => summe(D.folgen.map(f => auf(f, p)))));
+  const next = h.find(t => !t.online && Date.parse(t.zeit) > jetzt());
+  const satz = !h.length ? "Heute steht nichts im Kalender." : da === h.length ? `Heute sind alle ${h.length} Folgen online.` : `Heute ${da ? `${da} von ${h.length} online` : h.length === 1 ? "ist eine Folge dran" : `sind ${h.length} Folgen dran`}${next ? `, die nächste um ${uhr(next.zeit)}` : ""}.`;
+  return `<div id="hero" style="background:${oben}"><svg viewBox="0 0 400 430" preserveAspectRatio="xMidYMax ${innerWidth > 480 ? "meet" : "slice"}" style="overflow:visible" role="group" aria-label="Das schiefe Haus: jedes Fenster ist eine Folge von heute">
+    <defs><linearGradient id="hi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${oben}"/><stop offset="1" stop-color="${unten}"/></linearGradient>
+    <linearGradient id="wand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd957"/><stop offset="1" stop-color="#f0a51c"/></linearGradient>
+    <pattern id="band" width="34" height="34" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="34" height="34" fill="#ffcf3f"/><rect width="17" height="34" fill="#121a2d"/></pattern></defs>
+    <rect x="-1200" y="-400" width="2800" height="830" fill="url(#hi)"/>${sterne}
+    ${innerWidth < 400 ? "" : `<circle cx="${nacht ? 60 : 62}" cy="${nacht ? 262 : 258}" r="${nacht ? 21 : 27}" fill="${nacht ? "#f6f1e6" : "#ffd957"}"/>${nacht ? `<circle cx="69" cy="256" r="18" fill="${oben}" opacity=".96"/>` : ""}`}
+    <path fill="${hinten}" d="M-1200 330h1190v-52h34v26h26v-60l22-16 22 16v44h30v-30h36v52h40v-90h34v90h60v-46h40v60h60v-88h36v88h1000v130H-1200z"/>
+    <path fill="${vorn}" d="M-1200 372h1180v-30l24-18 24 18v14h34v-44h44v36h30v-22h52v40h30v20h150v-34l26-18 26 18v18h1100v90H-1200z"/>
+    <path d="M196 402l-116 10h230z" fill="#0b1120" opacity=".35"/>
+    <g transform="translate(-13 0) rotate(5 290 402)"><path d="M${217 + 2 * fw + 14 + (reihen > 2 ? 24 : 0) + 14} ${384 - hoehe}l26 14v${hoehe + 6}h-26z" fill="#a86400"/>
+      <rect x="203" y="${384 - hoehe}" width="${2 * fw + 14 + 28 + (reihen > 2 ? 24 : 0)}" height="${hoehe + 18}" fill="url(#wand)"/>
+      <rect x="192" y="${370 - hoehe}" width="${2 * fw + 64 + (reihen > 2 ? 24 : 0)}" height="20" rx="4" fill="#f6f1e6"/><path d="M203 ${390 - hoehe}h${2 * fw + 42 + (reihen > 2 ? 24 : 0)}v6h-${2 * fw + 42 + (reihen > 2 ? 24 : 0)}z" fill="#a86400" opacity=".5"/>
+      ${fenster}<path d="M268 402v-26q16-16 32 0v26z" fill="#1c2742"/><circle cx="294" cy="390" r="2" fill="#ffcf3f"/></g>
+    <rect x="-1200" y="400" width="2800" height="30" fill="#121a2d"/><rect x="-1200" y="398" width="2800" height="5" fill="#f6f1e6"/><rect x="-1200" y="403" width="2800" height="13" fill="url(#band)"/></svg>
+    <div class="txt"><div class="marke">${icon("haus", 30)}Krumm Studio</div><div class="gross zahl">${z(gesamt)}</div><p>Aufrufe seit dem Start am 23. Dezember</p><p style="margin-top:8px;font-weight:650">${satz}</p></div></div>`;
+}
+function zuwachs(p, was) {
+  const v = D.verlauf.filter(x => x[was]?.[p] != null && x.tag < iso(jetzt())); if (v.length < 2) return null;      // nur abgeschlossene Tage
+  const [a, b] = v.slice(-2), d = b[was][p] - a[was][p]; return d > 0 ? { d, tag: Date.parse(b.tag) - Date.parse(a.tag) === T ? `am ${tm(b.tag + "T12:00:00Z")}` : `seit ${tm(a.tag + "T12:00:00Z")}` } : null;
+}
+const eigene = () => merk.lies("eigene") || {};
+function konten() {
+  return Object.keys(PF).map(p => {
+    if (!DREI.includes(p)) {
+      const e = eigene()[p];
+      return `<div class="konto">${logo(p)}<div><h3>${PF[p].name}</h3><p class="klein leise">${e ? `Von dir eingetragen am ${tm(e.zeit)}` : "Noch nicht verbunden"}</p></div><div class="rechts">${e ? `<div class="zahl">${z(e.aufrufe)}</div>` : ""}<button class="textknopf klein" data-tu="eintragen" data-pf="${p}">${e ? "Ändern" : "Eintragen"}</button></div></div>`;
+    }
+    const a = summe(D.folgen.map(f => auf(f, p))), n = D.folgen.filter(f => auf(f, p) != null).length, k = D.konten[p] || {}, w = zuwachs(p, "aufrufe");
+    const st = D.folgen.map(f => f.pf[p]?.stand).filter(Boolean).sort().pop();
+    return `<button class="konto" data-tu="analyse" data-pf="${p}">${logo(p)}<div><h3>${PF[p].name}</h3><p class="klein leise">${k.follower != null ? `${z(k.follower)} ${p === "youtube" ? "Abos" : "Follower"}, ` : ""}${n} Folgen${st && Date.parse(D.stand) - Date.parse(st) > 3 * H ? `, Stand ${tagKlein(st)} ${uhr(st)}` : ""}</p></div><div class="rechts"><div class="zahl">${z(a)}</div><p class="klein ${w ? "plus" : "leise"}">${w ? `+${z(w.d)} ${w.tag}` : "Aufrufe"}</p></div></button>`;
+  }).join("");
+}
+function funde() {
+  const aus = [], r = D.folgen.filter(reif), yt = r.filter(f => auf(f, "youtube") != null), m = median(yt.map(f => auf(f, "youtube")));
+  const best = [...yt].sort((a, b) => auf(b, "youtube") - auf(a, "youtube"))[0];
+  if (best && yt.length >= 6) aus.push([`${(auf(best, "youtube") / m).toLocaleString("de-DE", { maximumFractionDigits: 1 })}x`, `<b>${esc(best.titel)}</b> ist deine stärkste Folge auf YouTube: ${z(auf(best, "youtube"))} Aufrufe, normal sind ${z(m)}.`, best.id]);
+  const ig = r.filter(f => auf(f, "instagram") != null && f.pf.instagram.sehdauer), lang = ig.filter(f => f.pf.instagram.sehdauer >= 25), kz = ig.filter(f => f.pf.instagram.sehdauer < 25);
+  if (lang.length >= 3 && kz.length >= 3) aus.push([`${z(median(lang.map(f => auf(f, "instagram"))))}`, `Aufrufe sind auf Instagram normal, wenn eine Folge im Schnitt mindestens 25 Sekunden geschaut wird. Bei kürzer geschauten sind es ${z(median(kz.map(f => auf(f, "instagram"))))}. (${lang.length} gegen ${kz.length} Folgen)`]);
+  const tt = r.filter(f => auf(f, "tiktok") != null), fest = tt.filter(f => auf(f, "tiktok") >= 200 && auf(f, "tiktok") < 300);
+  if (tt.length >= 6 && fest.length / tt.length > .5) aus.push([`${fest.length} von ${tt.length}`, `Folgen bleiben auf TikTok zwischen 200 und 300 Aufrufen stehen. Warum, sagt TikTok nicht.`]);
+  return aus;
+}
+const buchung = f => { const s = DREI.map(p => auf(f, p)), g = summe(s); return `<button class="buchung" ${oeffner(f)}>${bild(f.id, "")}<span><span class="t">${esc(f.titel)}</span><span class="klein leise">${tagName(f.zeit)}, ${uhr(f.zeit)}${auf(f, "instagram") == null ? ", noch ohne Instagram" : ""}</span></span><span style="text-align:right"><span class="zahl" style="font-size:18px">${z(alle(f))}</span><span class="mini" aria-hidden="true">${DREI.map((p, i) => s[i] ? `<i style="width:${s[i] / g * 100}%;background:var(${PF[p].farbe})"></i>` : "").join("")}</span></span></button>`; };
+const legende = () => `<p class="klein leise reihe" style="gap:14px;margin-bottom:10px">${DREI.map(p => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(${PF[p].farbe});margin-right:6px"></i>${PF[p].name}</span>`).join("")}</p>`;
+const frage = p => `<div class="frage"><button ${oeffner(p)} aria-label="Folge ansehen">${bild(p.yt, p.titel)}</button><div><p class="klein" style="font-weight:650">${kritik(p) ? "Deine Kritik ist angekommen" : "Wartet auf dein Ja"}</p><h2 style="margin:3px 0 4px">${esc(p.titel)}</h2><p class="klein">${ARTEN[p.art] || ""}, geplant ${tagKlein(p.zeit)} um ${uhr(p.zeit)}</p><div class="reihe" style="margin-top:12px"><button class="knopf" ${oeffner(p)}>${mediaVon(p.yt)?.v ? "Jetzt ansehen" : "Mehr dazu"}</button></div></div></div>`;
+function start() {
+  const w = wartend(), next = termine().filter(t => !t.online && t.stand !== "offen" && Date.parse(t.zeit) > jetzt() - 30 * 6e4).slice(0, 10), fu = funde();
+  const nochFertig = termine().filter(t => !t.online && !["offen", "ausgeblieben"].includes(t.stand) && Date.parse(t.zeit) > jetzt()), luecke = termine().find(t => t.stand === "offen" && Date.parse(t.zeit) > jetzt());
+  const v = D.verlauf, w1 = v.length > 1 ? DREI.map(p => zuwachs(p, "aufrufe")).filter(Boolean) : [], aus = ausgeblieben();
+  return hero() + `<div class="lage"><div><b class="zahl">${w1.length ? "+" + z(summe(w1.map(x => x.d))) : "folgt"}</b><span>${w1.length ? `Aufrufe ${w1[0].tag}` : "Zuwachs, braucht zwei ganze Tage"}</span></div><div><b class="zahl">${nochFertig.length}</b><span>Folgen fertig auf Vorrat</span></div><div><b class="zahl">${luecke ? `${wtag(luecke.zeit)}, ${tm(luecke.zeit)}` : "keine"}</b><span>erste Lücke im Plan</span></div></div>` + standzeile() +
+    (aus.length ? `<section class="feld pad" style="margin:0 0 16px;box-shadow:inset 0 0 0 2px var(--warn)"><h2>${aus.length === 1 ? "Eine Folge ist" : `${aus.length} Folgen sind`} nicht erschienen</h2><p class="klein" style="margin-top:6px">${aus.map(p => `${esc(p.titel)} (${tagKlein(p.zeit)}, ${uhr(p.zeit)})`).join("<br>")}</p></section>` : "") +
+    (w.length ? `<section style="margin-top:8px">${w.map(frage).join("")}</section>` : "") +
+    `<div class="zwei"><section><div class="kopfz"><h2>Deine Kanäle</h2></div><div class="feld">${konten()}</div></section>
+    ${fu.length ? `<section><div class="kopfz"><h2>Was auffällt</h2><button data-geh="analyse">Analyse</button></div><div class="feld">${fu.map(([a, t, id]) => `<div class="fund"${id ? ` data-folge="${esc(id)}" style="cursor:pointer"` : ""}><b class="zahl">${a}</b><p class="klein">${t}</p></div>`).join("")}</div></section>` : ""}</div>` +
+    `<section><div class="kopfz"><h2>Kommt als Nächstes</h2><button data-geh="kalender">Kalender</button></div><div class="streifen">${next.map(t => `<button ${oeffner(t)}>${bild(t.yt, t.titel, `<span class="marke2">${iso(t.zeit) === iso(jetzt()) ? "" : wtag(t.zeit) + " "}${uhr(t.zeit)}</span>`)}<span class="untertitel">${esc(t.titel)}</span></button>`).join("") || '<p class="leise">Gerade ist nichts eingeplant.</p>'}</div></section>` +
+    `<section><div class="kopfz"><h2>Zuletzt online</h2><button data-geh="folgen">Alle ${D.folgen.length}</button></div>${legende()}<div class="feld">${D.folgen.slice(0, 6).map(buchung).join("")}</div></section>` +
+    (VORSCHAU ? "" : `<section class="reihe"><a class="knopf" href="index.html">Clips-App</a><a class="knopf" href="haus.html">Agenten-Haus</a><button class="knopf" data-tu="raus">Abmelden</button></section>`);
+}
+function standzeile() {
+  const alt = jetzt() - Date.parse(D.stand) > 3 * H, f = Object.keys(D.fehler || {});
+  return `<div id="standzeile"><span>${offline ? "Kein Netz. " : ""}Stand: ${tagName(D.stand)}, ${uhr(D.stand)}${VORSCHAU ? " (Vorschau, aktualisiert sich nicht)" : alt ? `, ${vor(D.stand)}` : ""}${f.length ? `. Nicht frisch: ${f.map(k => esc(PF[k]?.name || "Kalender")).join(", ")}` : ""}</span>${VORSCHAU ? "" : `<button class="rund ${laedt ? "dreht" : ""}" data-tu="neu" aria-label="Neu laden">${icon("i-neu", 22)}</button>`}</div>`;
+}
+
+// ------------------------------------------------------------------ Folgen
+const SORT = { neu: ["Neueste", f => Date.parse(f.zeit), null], alle: ["Alle Aufrufe", alle, null], youtube: ["YouTube", f => auf(f, "youtube")], tiktok: ["TikTok", f => auf(f, "tiktok")], instagram: ["Instagram", f => auf(f, "instagram")] };
+const kopf = (t, u = "") => `<header style="padding:calc(20px + env(safe-area-inset-top)) 0 14px"><h1>${t}</h1>${u ? `<p class="leise" style="margin-top:6px">${u}</p>` : ""}</header>`;
+const platt = t => t.toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function folgenListe() {
+  const s = F.suche.trim().toLowerCase(), l = D.folgen.filter(f => (F.art === "alle" || f.art === F.art) && (!s || f.titel.toLowerCase().includes(s) || platt(f.titel).includes(platt(s)))).sort((a, b) => (SORT[F.sort][1](b) ?? -1) - (SORT[F.sort][1](a) ?? -1));
+  const wert = f => DREI.includes(F.sort) ? auf(f, F.sort) : alle(f);
+  return l.length ? `<div class="gitter">${l.map(f => `<button ${oeffner(f)}>${bild(f.id, f.titel, `<span class="unten">${wert(f) == null ? "noch keine Zahl" : z(wert(f))}</span>`)}<span class="untertitel">${esc(f.titel)}</span><span class="klein leise">${tm(f.zeit)}</span></button>`).join("")}</div>` : '<p class="leise">Dazu gibt es keine Folge.</p>';
+}
+const folgen = () => kopf("Folgen", `${D.folgen.length} online, tippe eine an für Video und Zahlen`) + `<input id="suche" type="search" placeholder="Titel suchen" aria-label="Titel suchen" value="${esc(F.suche)}">
+  <div class="chips" style="margin-top:10px">${[["alle", "Alle"], ...Object.entries(ARTEN)].map(([k, t]) => `<button class="chip" data-f="art" data-w="${k}" aria-pressed="${F.art === k}">${t}</button>`).join("")}</div>
+  <div style="display:flex;align-items:center;gap:10px;margin:8px 0 16px"><label for="sort" class="leise" style="flex:none">Sortiert nach</label><select id="sort">${Object.entries(SORT).map(([k, [t]]) => `<option value="${k}"${F.sort === k ? " selected" : ""}>${t}</option>`).join("")}</select></div><div id="fliste">${folgenListe()}</div>`;
+
+// ------------------------------------------------------------------ Kalender
+function kalender() {
+  const tage = {}; for (const t of termine()) (tage[iso(t.zeit)] ??= []).push(t);
+  const keys = Object.keys(tage).sort(), h = iso(jetzt()), mittag = k => k + "T12:00:00Z", zu = keys.filter(k => k >= h), offen = summe(zu.map(k => tage[k].filter(t => !t.online && t.stand === "offen").length)), da = summe(zu.map(k => tage[k].filter(t => !t.online && t.stand !== "offen").length));
+  return kopf("Kalender", `${da} fertige Folgen kommen noch, ${offen} Plätze sind noch leer`) +
+    `<div class="tage">${keys.map(k => `<button class="tagk ${k === h ? "heute" : ""}" data-tag="${k}" aria-label="${esc(tagName(mittag(k)))}, ${tage[k].length} Folgen">${wtag(mittag(k))}<b>${tagnr(mittag(k))}</b><span class="p">${tage[k].map(t => `<i class="${!t.online && t.stand === "offen" ? "off" : ""}"></i>`).join("")}</span></button>`).join("")}</div>
+    <p class="klein leise">Voller Punkt: Folge ist fertig. Leerer Punkt: Platz ist noch frei.</p>` +
+    keys.map(k => `<div class="tag" id="t-${k}"><h2>${tagName(mittag(k))}</h2><div class="feld">${tage[k].map(t => `<button class="termin" ${oeffner(t)}><span class="zahl" style="font-size:17px">${uhr(t.zeit)}</span>${t.stand === "offen" ? '<span class="bild"><span class="leer frei">+</span></span>' : bild(t.yt, "")}<span><span style="font-weight:650;line-height:1.25;display:block">${esc(t.titel)}</span>${t.online ? standchip("online", `, ${z(alle(t))} Aufrufe`) : standchip(t.stand)}</span></button>`).join("")}</div></div>`).join("");
+}
+
+// ------------------------------------------------------------------ Analyse
+function saeulen(box) {
+  const l = [...D.folgen].reverse(), p = F.dia, w = box.clientWidth - 32, ho = 210, wert = f => p === "alle" ? alle(f) : auf(f, p), max = Math.max(1, ...l.map(f => wert(f) || 0)), m = median(l.filter(reif).map(wert));
+  const stufe = [50, 100, 250, 500, 1000, 2000, 2500, 5000, 1e4, 25e3, 5e4, 1e5, 1e6].find(s => max / s <= 4) || max, oben = Math.ceil(max / stufe) * stufe, y = v => ho - v / oben * (ho - 14), li = 40, b = (w - li) / l.length;
+  const linien = Array.from({ length: Math.round(oben / stufe) + 1 }, (_, i) => i * stufe).map(v => `<path d="M${li} ${y(v)}H${w}" stroke="var(--linie)"/><text x="${li - 6}" y="${y(v) + 4}" text-anchor="end">${v >= 1000 ? (v / 1000).toLocaleString("de-DE") + "k" : v}</text>`).join("");
+  const bw = Math.min(24, Math.max(3, b - 2)), stapel = l.map((f, i) => {
+    let u = 0; const x = li + i * b + (b - bw) / 2;
+    const teile = (p === "alle" ? DREI : [p]).filter(q => auf(f, q)); 
+    return teile.map((q, j) => { const a = y(u), v = auf(f, q); u += v; const o = y(u), hh = Math.max(1, a - o - (j ? 2 : 0)), r = j === teile.length - 1 ? Math.min(4, bw / 2, hh) : 0; return `<path d="M${x} ${o + hh}V${o + r}q0-${r} ${r}-${r}h${bw - 2 * r}q${r} 0 ${r} ${r}V${o + hh}z" fill="var(${PF[q].farbe})" ${reif(f) ? "" : 'opacity=".55"'}/>`; }).join("") + (wert(f) == null ? `<text x="${x + bw / 2}" y="${ho - 5}" text-anchor="middle">?</text>` : ""); }).join("");
+  const tage = l.map((f, i) => i && iso(f.zeit) === iso(l[i - 1].zeit) ? null : [i, f]).filter(Boolean), jede = Math.ceil(tage.length / Math.max(2, Math.floor((w - li) / 46)));
+  const achse = tage.filter((_, i) => i % jede === 0).map(([i, f]) => `<text x="${li + i * b}" y="${ho + 18}">${tm(f.zeit)}</text>`).join("");
+  box.querySelector("svg").outerHTML = `<svg height="${ho + 26}" viewBox="0 0 ${w} ${ho + 26}" role="img" aria-label="Aufrufe je Folge, älteste links">${linien}${stapel}${m ? `<path d="M${li} ${y(m)}H${w}" stroke="var(--ink)" stroke-dasharray="5 4" stroke-width="1.500"/>` : ""}${achse}<rect class="griff" x="${li}" y="0" width="${w - li}" height="${ho}" fill="#0000"/></svg>`;
+  const griff = box.querySelector(".griff"), tipp = box.querySelector(".tipp");
+  let zu = null;
+  const zeig = e => { const r = griff.getBoundingClientRect(), i = Math.min(l.length - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * l.length))), f = l[i]; zu = f; tipp.innerHTML = `${esc(f.titel)}<br>${p === "alle" ? DREI.map(q => `${PF[q].name} ${z(auf(f, q))}`).join("<br>") : `${z(wert(f))} Aufrufe`}<br>${tagName(f.zeit)}${reif(f) ? "" : ", noch keine 2 Tage alt"}`; tipp.hidden = false; const bx = box.getBoundingClientRect(); tipp.style.left = Math.max(8, Math.min(bx.width - tipp.offsetWidth - 8, e.clientX - bx.left - tipp.offsetWidth / 2)) + "px"; tipp.style.top = Math.max(-20, 40 - tipp.offsetHeight / 2) + "px"; };
+  griff.onpointermove = griff.onpointerdown = zeig; griff.onpointerleave = () => tipp.hidden = true; griff.onclick = () => zu && matchMedia("(hover:hover)").matches && blatt(zu.id);
+  box.querySelector(".median").textContent = m ? `Gestrichelt: typische Folge mit ${z(m)} Aufrufen (Mitte aller Folgen, die mindestens 2 Tage nach dem Posten gemessen wurden). Blass: jünger als 2 Tage.` : "Noch keine Folge ist 2 Tage online.";
+}
+function punkte(box) {
+  const l = D.folgen.filter(f => auf(f, "instagram") != null && f.pf.instagram.sehdauer && reif(f)), w = box.clientWidth - 32, ho = 210, li = 40, mx = 45, my = Math.ceil(Math.max(500, ...l.map(f => auf(f, "instagram"))) / 500) * 500, x = v => li + v / mx * (w - li - 8), y = v => ho - v / my * (ho - 14);
+  box.querySelector("svg").outerHTML = `<svg height="${ho + 40}" viewBox="0 0 ${w} ${ho + 40}" role="img" aria-label="Instagram: Schaudauer gegen Aufrufe">${Array.from({ length: my / 500 + 1 }, (_, i) => i * 500).map(v => `<path d="M${li} ${y(v)}H${w}" stroke="var(--linie)"/><text x="${li - 6}" y="${y(v) + 4}" text-anchor="end">${v >= 1000 ? (v / 1000).toLocaleString("de-DE") + "k" : v}</text>`).join("")}${[0, 10, 20, 30, 40].map(v => `<text x="${x(v)}" y="${ho + 18}" text-anchor="middle">${v}</text>`).join("")}<text x="${w}" y="${ho + 36}" text-anchor="end">Sekunden geschaut im Schnitt</text>${l.map(f => `<g data-folge="${esc(f.id)}" style="cursor:pointer"><circle cx="${x(f.pf.instagram.sehdauer)}" cy="${y(auf(f, "instagram"))}" r="16" fill="#0000"/><circle cx="${x(f.pf.instagram.sehdauer)}" cy="${y(auf(f, "instagram"))}" r="6" fill="var(--ig)" stroke="var(--feld)" stroke-width="2"/><title>${esc(f.titel)}: ${z(auf(f, "instagram"))} Aufrufe, ${f.pf.instagram.sehdauer.toLocaleString("de-DE")} Sekunden</title></g>`).join("")}</svg>`;
+}
+function vergleich(gruppen, p) {
+  const l = gruppen.map(([t, fs]) => { const g = fs.filter(f => reif(f) && auf(f, p) != null); return [t, median(g.map(f => auf(f, p))), g.length]; }), max = Math.max(1, ...l.map(x => x[1] || 0));
+  return l.map(([t, m, n]) => `<div class="balken" style="--c:var(${PF[p].farbe})"><span>${t}<br><span class="klein leise">${n} ${n === 1 ? "Folge" : "Folgen"}</span></span>${m == null ? '<span class="klein leise">noch keine 2 Tage alt</span><span></span>' : `<span class="b" style="width:${Math.max(2, m / max * 100)}%"></span><span class="zahl">${z(m)}</span>`}</div>`).join("");
+}
+const slot = f => { const h = +uhr(f.zeit).slice(0, 2); return h < 15 ? "Mittags" : h < 18 ? "Nachmittags" : "Abends"; };
+function uhrzeitUrteil(p) {
+  const m = ["Mittags", "Nachmittags", "Abends"].map(s => D.folgen.filter(f => slot(f) === s && reif(f) && auf(f, p) != null)), w = m.map(l => median(l.map(f => auf(f, p)))).filter(x => x != null);
+  return m.some(l => l.length < 10) ? "Unter 10 Folgen je Uhrzeit, noch kein echter Unterschied erkennbar." : Math.max(...w) / Math.min(...w) < 1.15 ? "Kein nennenswerter Unterschied." : "";
+}
+function kurve(box) {
+  const l = D.verlauf.filter(v => DREI.some(p => v.aufrufe[p] != null)), w = box.clientWidth - 32, ho = 180, li = 44, re = 8, max = Math.max(...l.flatMap(v => DREI.map(p => v.aufrufe[p] || 0))), t0 = Date.parse(l[0].tag), t1 = Date.parse(l.at(-1).tag), oben = Math.ceil(max / 1e4) * 1e4, x = v => li + (Date.parse(v.tag) - t0) / (t1 - t0) * (w - li - re), y = n => ho - n / oben * (ho - 12);
+  box.querySelector("svg").outerHTML = `<svg height="${ho + 24}" viewBox="0 0 ${w} ${ho + 24}" role="img" aria-label="Aufrufe insgesamt je Kanal über die Zeit">${[0, .5, 1].map(a => `<path d="M${li} ${y(a * oben)}H${w}" stroke="var(--linie)"/><text x="${li - 6}" y="${y(a * oben) + 4}" text-anchor="end">${(a * oben / 1000).toLocaleString("de-DE")}k</text>`).join("")}${DREI.map(p => { const q = l.filter(v => v.aufrufe[p] != null); return q.length ? `<path d="M${q.map(v => `${x(v)} ${y(v.aufrufe[p])}`).join("L")}" fill="none" stroke="var(${PF[p].farbe})" stroke-width="2.500" stroke-linejoin="round"/>${q.map(v => `<circle cx="${x(v)}" cy="${y(v.aufrufe[p])}" r="4" fill="var(${PF[p].farbe})"><title>${PF[p].name}, ${tm(v.tag)}: ${z(v.aufrufe[p])}</title></circle>`).join("")}` : ""; }).join("")}<text x="${li}" y="${ho + 18}">${tm(l[0].tag)}</text><text x="${w}" y="${ho + 18}" text-anchor="end">${tm(l.at(-1).tag)}</text></svg>`;
+}
+function analyse() {
+  const p = F.dia, q = p === "alle" ? "youtube" : p, wahl = [["youtube", "YouTube"], ["tiktok", "TikTok"], ["instagram", "Instagram"], ["alle", "Zusammen"]];
+  return kopf("Analyse", "Tippe auf einen Kanal") + `<div class="chips">${wahl.map(([k, t]) => `<button class="chip" data-f="dia" data-w="${k}" aria-pressed="${p === k}">${t}</button>`).join("")}</div>
+  <section style="margin-top:16px"><div class="kopfz"><h2>Aufrufe je Folge</h2><button data-tu="tabelle">${F.tabelle ? "Als Diagramm" : "Als Tabelle"}</button></div>${F.tabelle ? `<div class="feld pad tabelle"><table><thead><tr><th>Folge</th><th>YouTube</th><th>TikTok</th><th>Insta</th></tr></thead><tbody>${D.folgen.map(f => `<tr data-folge="${esc(f.id)}"><td>${esc(f.titel)}</td>${DREI.map(x => `<td>${z(auf(f, x))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : `<div class="feld dia" id="dia1">${p === "alle" ? legende() : ""}<svg></svg><div class="tipp" hidden></div><p class="klein leise median" style="margin-top:8px"></p></div>`}</section>
+  <div class="zwei"><section><h2 style="margin-bottom:10px">Welche Art läuft besser?</h2><div class="feld pad">${vergleich(Object.entries(ARTEN).map(([k, t]) => [t, D.folgen.filter(f => f.art === k)]), q)}<p class="klein leise" style="margin-top:8px">Typische Aufrufe auf ${PF[q].name}, nur Folgen ab 2 Tagen. Unter 5 Folgen ist das noch kein Beweis.</p></div></section>
+  <section><h2 style="margin-bottom:10px">Welche Uhrzeit läuft besser?</h2><div class="feld pad">${vergleich(["Mittags", "Nachmittags", "Abends"].map(s => [s, D.folgen.filter(f => slot(f) === s)]), q)}<p class="klein leise" style="margin-top:8px">Typische Aufrufe auf ${PF[q].name}, nur Folgen ab 2 Tagen. ${uhrzeitUrteil(q)}</p></div></section></div>
+  <section><h2>Schauzeit und Aufrufe hängen zusammen</h2><p class="leise klein" style="margin:5px 0 10px">Nur Instagram: jeder Punkt ist eine Folge, tippe ihn an. Ob die Schauzeit der Grund ist, beweist das nicht.</p><div class="feld dia" id="dia2"><svg></svg></div></section>
+  <section><h2 style="margin-bottom:10px">Alle Kanäle über die Zeit</h2>${D.verlauf.length >= 3 ? `<div class="feld dia" id="dia3">${legende()}<svg></svg></div>` : `<p class="hinweis" style="margin:0">Die Kurve wächst ab jetzt jeden Tag um einen Punkt. Ab dem dritten Tag steht sie hier. Bisher ${D.verlauf.length === 1 ? "ist ein Tag" : `sind ${D.verlauf.length} Tage`} gespeichert.</p>`}</section>
+  ${D.ohne_folge?.length ? `<section class="hinweis"><b>${D.ohne_folge.length} Posts gehören zu keiner Folge</b><br>${D.ohne_folge.map(p => `${esc(PF[p.plattform]?.name)}: ${esc(String(p.titel).slice(0, 60))} (${z(p.aufrufe)})`).join("<br>")}</section>` : ""}
+  <section class="hinweis">Wie lange auf YouTube geschaut wird, zeigt YouTube nur dem Kanalbesitzer. Dafür müsstest du den Kanal einmal freigeben, dann kommt es hier dazu.</section>`;
+}
+
+// ------------------------------------------------------------------ Geld
+const huerde = (t, ist, soll, zusatz = "") => `<div style="margin-top:14px"><div style="display:flex;justify-content:space-between;gap:10px"><span>${t}</span><span class="zahl">${ist == null ? "nicht bekannt" : kurz(ist)} <span class="leise" style="font-weight:500">von ${kurz(soll)}</span></span></div><div class="weg"><i style="width:${ist == null ? 0 : Math.min(100, ist / soll * 100)}%${ist == null ? ";min-width:0" : ""}"></i></div>${zusatz ? `<p class="klein leise">${zusatz}</p>` : ""}</div>`;
+function tempo() { const r = D.folgen.filter(reif).map(f => auf(f, "youtube")); return median(r) || 0; }
+function rechner() {
+  const n = F.proTag ?? 3, je = F.je ?? Math.round(tempo() / 100) * 100, in90 = n * 90 * je, fehlt = 2e7 / (n * 90);
+  return `<div class="feld pad"><label for="r1">Folgen am Tag: <b>${n}</b></label><input id="r1" type="range" min="1" max="6" value="${n}" style="padding:0;accent-color:var(--gelb)"><label for="r2" style="display:block;margin-top:8px">YouTube-Aufrufe je Folge: <b>${z(je)}</b></label><input id="r2" type="range" min="2" max="6" step=".02" value="${Math.log10(Math.max(100, je))}" style="padding:0;accent-color:var(--gelb)"><p style="margin-top:12px"><b class="zahl" style="font-size:25px;color:var(--gelb)">${kurz(in90)}</b> Aufrufe in 90 Tagen, das sind ${(in90 / 2e5).toLocaleString("de-DE", { maximumFractionDigits: in90 < 2e6 ? 1 : 0 })}&nbsp;% von 20 Mio.</p><p class="klein leise" style="margin-top:6px">Bei ${n} am Tag müsste jede Folge im Schnitt ${z(fehlt)} Aufrufe holen.</p></div>`;
+}
+function geld() {
+  const yt = D.konten.youtube || {}, tt = D.konten.tiktok || {}, seit = (p, d) => summe(D.folgen.filter(f => jetzt() - Date.parse(f.zeit) < d * T).map(f => auf(f, p))), ay = seit("youtube", 90), at = seit("tiktok", 30), rate = yt.follower && ay ? yt.follower / ay * 1000 : null;
+  const teil = (p, stand, inhalt, quelle) => `<section><div class="feld pad"><div style="display:flex;gap:12px;align-items:center">${logo(p)}<div><h2>${PF[p].name}</h2><p class="klein leise">${stand}</p></div></div>${inhalt}<p class="klein" style="margin-top:12px"><a href="${quelle}" target="_blank" rel="noopener">Regeln bei ${PF[p].name} nachlesen</a></p></div></section>`;
+  return kopf("Geld") + `<div style="background:var(--gelb);color:var(--gelb-ink);border-radius:var(--rund);padding:20px 18px"><p style="font-weight:650">Bisher verdient</p><p class="zahl" style="font-size:58px;line-height:1.05;font-weight:800">${(eigene().geld?.betrag || 0).toLocaleString("de-DE")} €</p><p>${eigene().geld ? `Von dir eingetragen am ${tm(eigene().geld.zeit)}.` : "Kein Kanal erfüllt bisher die Regeln zum Auszahlen."}</p><button class="knopf" data-tu="geldein" style="margin-top:12px;background:var(--gelb-ink);color:var(--gelb)">Einnahmen eintragen</button></div>
+  <div class="zwei">${teil("youtube", "Zwei Stufen", `<h3 style="margin-top:16px">Stufe 1: Zuschauer können dich unterstützen</h3>` + huerde("Abos", yt.follower, 500, rate ? `Gerade kommen auf 1.000 Aufrufe etwa ${rate.toLocaleString("de-DE", { maximumFractionDigits: 1 })} Abos.` : "") + huerde("Shorts-Aufrufe in 90 Tagen", ay, 3e6) +
+    `<h3 style="margin-top:20px">Stufe 2: Geld aus Werbung</h3>` + huerde("Abos", yt.follower, 1000) + huerde("Shorts-Aufrufe in 90 Tagen", ay, 2e7, "20 Mio. gelten für Bewerbungen ab 1. Februar 2027, bis dahin sind es 10 Mio. YouTube zählt nur gültige Aufrufe, das sind eher weniger als hier.") + '<p class="klein" style="margin-top:12px"><a href="https://blog.youtube/news-and-events/youtube-partner-program-updates-2027-new-opportunities-earn/" target="_blank" rel="noopener">Ankündigung von YouTube lesen</a></p>', "https://support.google.com/youtube/answer/13429240?hl=de")}
+  ${teil("tiktok", "Creator Rewards, ab 18, Videos ab 1 Minute", huerde("Follower", tt.follower, 1e4) + huerde("Aufrufe in 30 Tagen", at, 1e5), "https://support.tiktok.com/de/business-and-creator/creator-rewards-program/creator-rewards-program")}
+  ${teil("snapchat", "Nur auf Einladung", huerde("Follower", eigene().snapchat?.follower ?? null, 5e4, "Dazu 15.000 Stunden Schauzeit in 28 Tagen. Ausgezahlt wird ab 100 Dollar."), "https://help.snapchat.com/hc/en-us/articles/14669003687444")}
+  ${teil("facebook", "Nur auf Einladung", '<p style="margin-top:12px">Facebook nennt keine feste Grenze. Wenn die Einladung kommt, steht sie auf deiner Seite unter Monetarisierung.</p>', "https://www.facebook.com/business/help/267128784014981")}</div>
+  <section><h2>Was wäre, wenn?</h2><p class="klein leise" style="margin:5px 0 10px">Reine Rechnung, keine Vorhersage. Start: 3 Folgen am Tag und deine typische Folge.</p><div id="rechner">${rechner()}</div></section>
+  <p class="hinweis">Für Instagram habe ich für Deutschland kein offenes Auszahlprogramm gefunden, das ich belegen kann. Deshalb steht es hier nicht.</p>`;
+}
+
+// ------------------------------------------------------------------ Folgen-Blatt
+function film(id, titel) {
+  const m = mediaVon(id);
+  if (m?.v || VORSCHAU) return m?.v ? `<div class="film"><video src="${esc(m.v)}" poster="${esc(m.b || "")}" controls playsinline preload="metadata"></video></div>` : m?.b ? `<div class="film"><img src="${esc(m.b)}" alt=""></div>` : "";
+  return online(id) ? `<div class="film"><iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?playsinline=1&rel=0" title="${esc(titel)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>` : "";
+}
+function pfZeile(f, p) {
+  const w = f.pf[p], wert = (n, t) => n == null ? "" : `<div><span class="zahl">${n}</span><span class="klein leise">${t}</span></div>`;
+  const link = w?.id ? `<a class="klein" style="margin-left:auto;padding:12px 0" href="${PF[p].folge(encodeURIComponent(w.id))}" target="_blank" rel="noopener">Öffnen</a>` : "";
+  if (!w || w.aufrufe == null) return `<div class="pfz"><div class="kz">${logo(p)}<h3>${PF[p].name}</h3>${link}</div><p class="klein leise" style="margin-top:8px">${p === "instagram" && !reif(f) ? "Instagram-Zahlen kommen einmal am Tag, morgens." : "Noch keine Zahl."}</p></div>`;
+  const m = median(D.folgen.filter(x => reif(x)).map(x => auf(x, p))), v = m ? w.aufrufe / m : null;
+  return `<div class="pfz"><div class="kz">${logo(p)}<h3>${PF[p].name}</h3>${link}</div><div class="werte">${wert(z(w.aufrufe), "Aufrufe")}${wert(w.likes == null ? null : z(w.likes), "Likes")}${wert(w.kommentare == null ? null : z(w.kommentare), "Kommentare")}${wert(w.geteilt == null ? null : z(w.geteilt), "geteilt")}${wert(w.gespeichert == null ? null : z(w.gespeichert), "gespeichert")}${wert(w.sehdauer ? w.sehdauer.toLocaleString("de-DE", { maximumFractionDigits: 0 }) + " s" : null, "Schauzeit")}</div>${v ? `<p class="klein leise" style="margin-top:9px">${!reif(f) ? "Weniger als 2 Tage nach dem Posten gemessen, zu früh für ein Urteil." : v >= 1.3 ? `Deutlich über deiner typischen Folge (${z(m)}).` : v <= .7 ? `Deutlich unter deiner typischen Folge (${z(m)}).` : `So viel wie deine typische Folge (${z(m)}).`} Stand ${tm(w.stand)}, ${uhr(w.stand)}.</p>` : ""}</div>`;
+}
+function blatt(id, planZeit) {
+  const f = D.folgen.find(x => x.id === id), p = D.plan.find(x => planZeit ? x.zeit === planZeit : id && x.yt === id), t = f || p; if (!t) return;
+  const wartet = !f && p.stand === "wartet";
+  $("#blatt").innerHTML = `<div class="oben"><h3>${ARTEN[t.art] || "Folge"}</h3><button class="knopf" data-tu="zu">Schließen</button></div><div class="innen"><div>${film(id, t.titel)}</div><div>
+    <h1 style="font-size:27px;margin-top:18px">${esc(t.titel)}</h1><p class="leise" style="margin-top:6px">${tagName(t.zeit)} um ${uhr(t.zeit)}${f?.dauer ? `, ${f.dauer} Sekunden` : ""}</p>
+    ${f ? `<div class="feld" style="margin-top:18px">${DREI.map(q => pfZeile(f, q)).join("")}</div>` : `<div class="feld pad" style="margin-top:18px">${standchip(p.stand)}<p class="klein leise" style="margin-top:8px">${p.stand === "offen" ? "Für diesen Platz gibt es noch keine fertige Folge." : `${p.yt && mediaVon(p.yt) ? "" : p.stand === "wartet" ? "" : "Das Video siehst du hier, sobald es online ist. "}`}</p></div>`}
+    ${!wartet ? "" : mediaVon(p.yt)?.v ? `<button id="jaknopf" class="knopf haupt" style="margin-top:16px;width:100%" data-tu="ja" data-titel="${esc(t.titel)}" data-fassung="${esc(fassung(p))}" disabled>Erst ganz ansehen, dann Ja</button>` : '<p class="hinweis">Das Video zum Ansehen bekommst du im Chat. Dort kannst du auch gleich Ja sagen.</p>'}
+    <form id="wunsch" data-titel="${esc(t.titel)}" style="margin-top:22px"><label for="wtext"><h3>Wunsch oder Kritik zu dieser Folge</h3></label><textarea id="wtext" maxlength="1500" placeholder="Zum Beispiel: Die Stelle bei 0:20 ist zu langsam" style="margin:8px 0 10px"></textarea><button class="knopf">An Claude schicken</button><p class="klein leise" style="margin-top:8px">${VORSCHAU ? "In der Vorschau wird noch nichts verschickt." : "Wird übernommen, sobald der PC an ist."}</p></form></div></div>`;
+  // Ja gibt es nur für eine Fassung, die Marvin wirklich abgespielt hat
+  $("#jaknopf") && $("#blatt video").addEventListener("timeupdate", e => {
+    const v = e.target, j = $("#jaknopf"); if (!j?.disabled || !v.duration) return;
+    let s = 0; for (let i = 0; i < v.played.length; i++) s += v.played.end(i) - v.played.start(i);      // Vorspulen zählt nicht
+    const a = s / v.duration; if (a >= .95) { j.disabled = false; j.textContent = "Ja, raus damit"; } else j.textContent = `Erst ganz ansehen, dann Ja (${Math.floor(a * 100)} %)`;
+  });
+  const d = $("#blatt"); if (!d.open) { d.showModal(); try { history.pushState({ blatt: 1 }, ""); } catch {} } d.scrollTop = 0;
+}
+const zu = () => { const d = $("#blatt"); if (d.open) d.close(); };
+$("#blatt").addEventListener("close", () => { $("#blatt").innerHTML = ""; try { if (history.state?.blatt) history.back(); } catch {} });
+addEventListener("popstate", e => { if ($("#blatt").open) return $("#blatt").close(); const a = e.state?.a || "start"; if (a !== ansicht) { ansicht = a; zeichne(true); } });
+
+// ------------------------------------------------------------------ Wünsche und Freigaben: landen im Eingang, veröffentlichen selbst nie etwas
+async function schicken(text) {
+  if (VORSCHAU) { toast("Das ist die Vorschau, hier geht noch nichts raus. Schreib es mir einfach in den Chat."); return false; }
+  const { data, error } = await sb.from("haus_auftraege").insert({ art: "inbox", text }).select("id,text,erstellt,erledigt");
+  if (error) { toast(navigator.onLine ? "Das hat nicht geklappt: " + error.message : "Kein Netz, es wurde nichts verschickt."); return false; }
+  auftraege.push(...(data || [])); toast("Angekommen. Wird übernommen, sobald der PC an ist."); return true;
+}
+
+// ------------------------------------------------------------------ Zeichnen und Bedienen
+const ANSICHT = { start: ["Start", start], folgen: ["Folgen", folgen], kalender: ["Kalender", kalender], analyse: ["Analyse", analyse], geld: ["Geld", geld] };
+function zeichne(oben) {
+  if (!D) return;
+  $("#app").innerHTML = ANSICHT[ansicht][1](); $("#app").hidden = $("#nav").hidden = false; $("#login").hidden = true;
+  $("#nav").innerHTML = Object.entries(ANSICHT).map(([k, [t]]) => `<button data-geh="${k}"${k === ansicht ? ' aria-current="page"' : ""}>${icon("n-" + k)}${t}</button>`).join("");
+  diagramme();
+  if (oben) { scrollTo(0, 0); if (ansicht === "kalender") springe(iso(jetzt()), "auto"); }
+}
+function geh(a) { if (a !== ansicht) try { history.pushState({ a }, ""); } catch {} ansicht = a; zeichne(true); }
+function diagramme() { if (innerWidth < 200) return; const a = $("#dia1"), b = $("#dia2"); if (a) saeulen(a); if (b) punkte(b); const c = $("#dia3"); if (c) kurve(c); }
+function springe(tag, art = "smooth") { const e = document.getElementById("t-" + tag); if (!e) return; e.scrollIntoView({ block: "start", behavior: art }); const k = document.querySelector(`[data-tag="${tag}"]`); if (k) k.parentElement.scrollTo({ left: k.offsetLeft - innerWidth / 2 + 25, behavior: art }); }
+document.addEventListener("load", e => { if (e.target.tagName === "IMG" && e.target.naturalWidth <= 120) e.target.remove(); }, true);   // YouTube schickt bei fehlendem Bild einen grauen Platzhalter
+document.addEventListener("error", e => { if (e.target.tagName === "IMG" || e.target.tagName === "image") e.target.remove(); }, true);
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".fenster")) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-geh],[data-tu],[data-f],[data-tag],[data-folge],[data-plan]"); if (!b || e.target.closest("a")) return;
+  const d = b.dataset;
+  if (d.geh) geh(d.geh);
+  else if (d.f) { F[d.f] = d.w; const y = scrollY; zeichne(); scrollTo(0, y); }
+  else if (d.tag) springe(d.tag);
+  else if (d.tu === "zu") zu();
+  else if (d.tu === "neu") laden();
+  else if (d.tu === "tabelle") { F.tabelle = !F.tabelle; zeichne(); }
+  else if (d.tu === "analyse") { F.dia = d.pf; geh("analyse"); }
+  else if (d.tu === "ja") { b.disabled = true; if (await schicken(`Freigabe aus dem Krumm Studio: Ja für „${d.titel}“, ganz angesehene Fassung [${d.fassung}] darf wie geplant raus.`)) { zu(); zeichne(); } else b.disabled = false; }
+  else if (d.tu === "eintragen") eintragen(d.pf);
+  else if (d.tu === "geldein") geldEintragen();
+  else if (d.tu === "raus") { await sb.auth.signOut(); }
+  else if (d.folge || d.plan) blatt(d.folge, d.plan);
+});
+const kasten = h => { $("#blatt").innerHTML = h; if (!$("#blatt").open) { $("#blatt").showModal(); try { history.pushState({ blatt: 1 }, ""); } catch {} } };
+const geldEintragen = () => kasten(`<div class="oben"><h3>Einnahmen</h3><button class="knopf" data-tu="zu">Schließen</button></div><form id="geldf" novalidate style="padding:10px 16px;max-width:460px;margin:auto;display:grid;gap:14px"><label>Bisher insgesamt verdient, in Euro<input id="geldwert" inputmode="decimal" value="${eigene().geld?.betrag ?? ""}"></label><button class="knopf haupt">Speichern</button><p class="klein leise">Bleibt nur auf diesem Gerät.</p></form>`);
+function eintragen(p) {
+  const e = eigene()[p] || {};
+  kasten(`<div class="oben"><h3>${PF[p].name}</h3><button class="knopf" data-tu="zu">Schließen</button></div><form id="eigen" novalidate data-pf="${p}" style="padding:10px 16px;max-width:460px;margin:auto;display:grid;gap:14px"><p>${PF[p].name} ist noch nicht verbunden. Bis dahin kannst du die Zahlen aus der App abschreiben. Sie bleiben nur auf diesem Gerät.</p><label>Aufrufe insgesamt<input name="aufrufe" inputmode="numeric" value="${e.aufrufe ?? ""}"></label><label>Follower<input name="follower" inputmode="numeric" value="${e.follower ?? ""}"></label><button class="knopf haupt">Speichern</button><a href="${PF[p].konto}" target="_blank" rel="noopener">${PF[p].name} öffnen</a></form>`);
+}
+document.addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target;
+  if (f.id === "wunsch") { const t = f.querySelector("textarea"); if (t.value.trim().length < 3) return t.focus(); if (await schicken(`Wunsch aus dem Krumm Studio zu „${f.dataset.titel}“: ${t.value.trim()}`)) t.value = ""; }
+  if (f.id === "eigen") { const zahl = n => { const t = f.elements[n].value.replace(/\D/g, ""); return t ? +t : null; }, a = eigene(), w = { aufrufe: zahl("aufrufe"), follower: zahl("follower"), zeit: new Date().toISOString() }; if (w.aufrufe == null && w.follower == null) delete a[f.dataset.pf]; else a[f.dataset.pf] = w; merk.setz("eigene", a); zu(); zeichne(); }
+  if (f.id === "geldf") { const b = parseFloat($("#geldwert").value.replace(/\./g, "").replace(",", ".")), a = eigene(); if (b >= 0) a.geld = { betrag: b, zeit: new Date().toISOString() }; else delete a.geld; merk.setz("eigene", a); zu(); zeichne(); }
+  if (f.id === "login") { const { error } = await sb.auth.signInWithPassword({ email: $("#mail").value.trim(), password: $("#pw").value }); $("#lfehler").textContent = error ? (navigator.onLine ? "E-Mail oder Passwort stimmt nicht." : "Kein Netz.") : ""; if (!error) { $("#pw").value = ""; laden(); } }
+});
+document.addEventListener("input", e => {
+  if (e.target.id === "suche") { F.suche = e.target.value; $("#fliste").innerHTML = folgenListe(); }
+  if (e.target.id === "sort") { F.sort = e.target.value; $("#fliste").innerHTML = folgenListe(); }
+  if (e.target.id === "r1" || e.target.id === "r2") { const id = e.target.id; if (id === "r1") F.proTag = +e.target.value; else F.je = Math.round(10 ** +e.target.value / 10) * 10; const box = $("#rechner"), neu = document.createElement("div"); neu.innerHTML = rechner(); box.querySelectorAll("b").forEach((b, i) => b.textContent = neu.querySelectorAll("b")[i].textContent); box.querySelectorAll("p").forEach((p, i) => p.innerHTML = neu.querySelectorAll("p")[i].innerHTML); }
+});
+let breite = innerWidth; addEventListener("resize", () => { if (innerWidth !== breite) { breite = innerWidth; diagramme(); } });
+
+// ------------------------------------------------------------------ Laden
+function anmeldenZeigen() { D = null; $("#app").hidden = $("#nav").hidden = true; $("#login").hidden = false; }
+let medienBis = 0;
+async function medienLaden() {                                   // Titelbilder und Videos geplanter Folgen aus dem privaten Speicher
+  if (Date.now() < medienBis) return;
+  const { data } = await sb.from("info").select("wert").eq("schluessel", "studio_medien").maybeSingle(), m = data?.wert || {}, pfade = Object.values(m).flatMap(x => [x.b, x.v]).filter(Boolean);
+  if (!pfade.length) return;
+  const { data: l } = await sb.storage.from("vorschau").createSignedUrls(pfade, 6 * 3600), u = Object.fromEntries((l || []).map(x => [x.path, x.signedUrl]));
+  MED = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, { b: u[x.b], v: u[x.v], f: x.f }])); medienBis = Date.now() + 5 * H;
+}
+async function laden() {
+  if (laedt) return; laedt = true; document.querySelector('[data-tu="neu"]')?.classList.add("dreht");
+  try {
+    const { data: { session } } = await sb.auth.getSession(), konto = session?.user?.id || merk.lies("konto");
+    const alt = konto && merk.lies("stand-" + konto);
+    if (!session) { if (!navigator.onLine && alt) { D = alt; offline = true; laedt = false; return zeichne(); } laedt = false; return anmeldenZeigen(); }
+    merk.setz("konto", konto);
+    if (!D && alt) { D = alt; zeichne(); }
+    const [i, a] = await Promise.all([sb.from("info").select("wert").eq("schluessel", "studio").maybeSingle(), sb.from("haus_auftraege").select("id,text,erstellt,erledigt").like("text", "%aus dem Krumm Studio%").order("id", { ascending: false }).limit(50)]);
+    if (i.error) throw i.error;
+    if (i.data?.wert) { D = i.data.wert; for (const p of D.plan) p.yt ||= p.titel; offline = false; merk.setz("stand-" + konto, D); }
+    auftraege = a.data || [];
+    try { await medienLaden(); } catch {}
+    if (!D) { $("#app").hidden = false; $("#login").hidden = true; $("#app").innerHTML = kopf("Noch keine Zahlen", "Der erste Abruf läuft in den nächsten 30 Minuten von selbst."); }
+  } catch (f) { offline = !navigator.onLine || /fetch|network|load failed/i.test(f.message || ""); if (!D) { $("#app").hidden = false; $("#app").innerHTML = kopf("Gerade nicht erreichbar", offline ? "Kein Netz. Versuch es gleich noch einmal." : esc(f.message)) + '<button class="knopf" data-tu="neu">Noch einmal</button>'; } else if (!offline) toast("Neue Zahlen kamen nicht durch, du siehst den letzten Stand."); }
+  laedt = false; const y = scrollY; if (!$("#blatt").open && !document.activeElement?.matches("#app input, #app select") || !D) { zeichne(); scrollTo(0, y); }
+}
+if (VORSCHAU) { D = VORSCHAU.daten; zeichne(); }
+else {
+  sb = supabase.createClient("https://ycmecdixsdfhcspqeinw.supabase.co", "sb_publishable_cyLyZvgu7N2RbPv58E7aBA_AigcopE6");
+  sb.auth.onAuthStateChange(e => { if (e === "SIGNED_OUT") { const k = merk.lies("konto"); if (k) merk.weg("stand-" + k); merk.weg("konto"); anmeldenZeigen(); } });
+  laden(); setInterval(() => { if (!document.hidden) laden(); }, 5 * 6e4);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) laden(); });
+}
+}
+</script>
+</body>
+</html>

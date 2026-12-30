@@ -1,0 +1,103 @@
+"""Tests für studio.py. Alle Zahlen und Titel hier sind erfundene Testdaten."""
+import datetime as dt
+import json
+import unittest
+
+import studio as s
+
+UTC = dt.timezone.utc
+JETZT = dt.datetime(2027, 3, 10, 12, 0, tzinfo=UTC)
+PLAN = """Text davor
+## Tabelle
+| Tag | Uhr | Thema | Aufbau | Stand |
+|---|---|---|---|---|
+| 11.03. | 13 | [[Notiz\\|Testfolge Kran]] (Turm, Text) | Papier: Warum | fertig, überall eingeplant (AAAAAAAAAA1) |
+| 11.03. | 20:30 | Testfolge Haus (Roblox-Folge 9) | Roblox-Look | fertig, wartet auf sein Ja |
+| 12.03. | 16 | Testfolge Tunnel | 3D: Lage | fertig, auf YouTube eingeplant, TikTok folgt |
+| 13.03. | 13 | Testfolge Schacht | Papier: Lage | offen |
+"""
+
+
+def video(kennung, titel, tag, aufrufe):
+    return {"id": kennung, "titel": titel, "zeit": f"2027-03-{tag:02d}T12:00:00Z", "dauer": 60, "aufrufe": aufrufe, "likes": 1, "kommentare": None}
+
+
+def metrik(pf, titel, views, **mehr):
+    return {"meta": {"plattform": pf, "titel": titel, "gesendet": "2027-03-01T12:00:00Z"},
+            "verlauf": {"2027-03-02": {"abgerufen": "2027-03-02T05:00:00Z", "views": 5}, "2027-03-03": {"abgerufen": "2027-03-03T05:00:00Z", "views": views, **mehr}}}
+
+
+YT = {"follower": 7, "aufrufe": 90, "videos": [video("AAAAAAAAAA0", "Warum kippt der Testturm?", 1, 100), video("AAAAAAAAAA2", "Ganz anderes Thema hier", 2, None)]}
+
+
+class T(unittest.TestCase):
+    def test_plan(self):
+        p = s.plan_lesen(PLAN, dt.date(2027, 3, 1))
+        self.assertEqual([x["titel"] for x in p], ["Testfolge Kran", "Testfolge Haus", "Testfolge Tunnel", "Testfolge Schacht"])
+        self.assertEqual([x["stand"] for x in p], ["geplant", "wartet", "teilweise", "offen"])
+        self.assertEqual([x["art"] for x in p], ["papier", "roblox", "3d", "papier"])
+        self.assertEqual(p[0]["yt"], "AAAAAAAAAA1")
+        self.assertEqual(p[1]["zeit"], "2027-03-11T20:30:00+01:00")
+
+    def test_zusammen(self):
+        m = {"a": metrik("instagram", "Warum kippt der Testturm? #x", 40, reach=0, averageTimeWatched=12.5), "b": metrik("tiktok", "Unbekannter Post", 9)}
+        tt = {"follower": 3, "likes": 4, "videos": [{"id": "1", "titel": "Warum kippt der Testturm? #bau", "aufrufe": 50}]}
+        d = s.bauen(YT, tt, m, s.plan_lesen(PLAN, dt.date(2027, 3, 1)), {}, {}, JETZT)
+        f = {x["id"]: x for x in d["folgen"]}["AAAAAAAAAA0"]
+        self.assertEqual((f["pf"]["youtube"]["aufrufe"], f["pf"]["tiktok"]["aufrufe"], f["pf"]["instagram"]["aufrufe"]), (100, 50, 40))
+        self.assertNotIn("erreicht", f["pf"]["instagram"])            # Reichweite 0 von Buffer ist keine echte Null
+        self.assertEqual([x["titel"] for x in d["ohne_folge"]], ["Unbekannter Post"])
+        self.assertNotIn("aufrufe", {x["id"]: x for x in d["folgen"]}["AAAAAAAAAA2"]["pf"]["youtube"])   # fehlt, nicht 0
+
+    def test_ausfall_behaelt_alten_stand(self):
+        tt = {"follower": 3, "likes": 4, "videos": [{"id": "1", "titel": "Warum kippt der Testturm?", "aufrufe": 50}]}
+        alt = s.bauen(YT, tt, {}, s.plan_lesen(PLAN, dt.date(2027, 3, 1)), {}, {}, JETZT)
+        d = s.bauen(None, None, {}, [], {}, json.loads(json.dumps(alt)), JETZT + dt.timedelta(days=1))
+        f = {x["id"]: x for x in d["folgen"]}["AAAAAAAAAA0"]
+        self.assertEqual((f["pf"]["youtube"]["aufrufe"], f["pf"]["tiktok"]["aufrufe"]), (100, 50))
+        self.assertEqual(d["konten"]["youtube"]["follower"], 7)
+        self.assertIn("youtube", d["fehler"])
+        self.assertEqual(len(d["plan"]), 4)
+        self.assertEqual([v["tag"] for v in d["verlauf"]][-2:], ["2027-03-10", "2027-03-11"])
+
+    def test_teilantwort_und_leere_quelle(self):
+        m = {"a": metrik("instagram", "Warum kippt der Testturm?", 40)}
+        alt = json.loads(json.dumps(s.bauen(YT, None, m, [], {}, {}, JETZT)))
+        d = s.bauen({**YT, "videos": YT["videos"][1:]}, None, {}, [], {}, alt, JETZT + dt.timedelta(hours=1))
+        f = {x["id"]: x for x in d["folgen"]}["AAAAAAAAAA0"]
+        self.assertEqual((f["pf"]["youtube"]["aufrufe"], f["pf"]["instagram"]["aufrufe"]), (100, 40))
+        self.assertEqual(set(d["fehler"]), {"youtube", "instagram"})
+        self.assertEqual(d["verlauf"][-1]["aufrufe"], {})             # Lücke, keine Null
+
+    def test_leerer_buffer_tag(self):
+        m = metrik("instagram", "Warum kippt der Testturm?", 40)
+        m["verlauf"]["2027-03-04"] = {"abgerufen": "2027-03-04T05:00:00Z", "views": None}
+        self.assertEqual(s.buffer_posts({"a": m})[0]["aufrufe"], 40)
+
+    def test_kennung_vor_titel(self):
+        yt = {**YT, "videos": [video("AAAAAAAAAA3", "Die lange Testreihe vom Turm, Teil 1", 1, 1), video("AAAAAAAAAA4", "Die lange Testreihe vom Turm, Teil 2", 2, 1)]}
+        links = {"AAAAAAAAAA3": {"tiktok": "31"}, "AAAAAAAAAA4": {"tiktok": "42"}}
+        tt = {"follower": 1, "likes": 1, "videos": [{"id": "42", "titel": "Die lange Testreihe vom Turm", "aufrufe": 222}, {"id": "31", "titel": "Die lange Testreihe vom Turm", "aufrufe": 111}, {"id": "99", "titel": "Fremd", "aufrufe": 5}]}
+        d = s.bauen(yt, tt, {}, [], links, {}, JETZT)
+        self.assertEqual({f["id"][-1]: f["pf"]["tiktok"]["aufrufe"] for f in d["folgen"]}, {"3": 111, "4": 222})
+        self.assertEqual([p["titel"] for p in d["ohne_folge"]], ["Fremd"])
+
+    def test_ausgeblieben(self):
+        plan = s.plan_lesen(PLAN, dt.date(2027, 3, 1))
+        d = s.bauen(YT, None, {}, plan, {}, {}, dt.datetime(2027, 3, 11, 13, 0, tzinfo=UTC))
+        self.assertEqual([p["stand"] for p in d["plan"]][:2], ["ausgeblieben", "wartet"])
+
+    def test_stand_mit_verneinung(self):
+        self.assertEqual([s.stand_von(x) for x in ("fertig, noch nicht online", "fertig, noch nicht eingeplant", "fertig, wartet auf Marvins Ja", "online seit gestern")],
+                         ["fertig", "fertig", "wartet", "online"])
+
+    def test_tiktok_seite(self):
+        daten = {"source": {"data": {"/embed/@x": {"userInfo": {"followerCount": 2, "heartCount": 3}, "videoList": [{"id": 5, "desc": "Test", "playCount": 6}]}}}}
+        html = f'<script id="__FRONTITY_CONNECT_STATE__" type="application/json">{json.dumps(daten)}</script>'
+        self.assertEqual(s.tiktok_lesen(html)["videos"], [{"id": "5", "titel": "Test", "aufrufe": 6}])
+        with self.assertRaises(ValueError):
+            s.tiktok_lesen("<html>Bitte bestätigen</html>")
+
+
+if __name__ == "__main__":
+    unittest.main()
