@@ -188,6 +188,16 @@ class Kommentare(unittest.TestCase):
         self.assertEqual([x["k"][-1] for x in l if x["nur_eigen"]], ["g"])
         self.assertEqual({x["folge"] for x in l}, {"AAAAAAAAAA1"})                                                # über den Sendetermin, die Zahlen kommen erst morgens
 
+    def test_erledigt_und_wieder_offen(self):
+        import kommentare as k
+        z = lambda i, text, von="u1": {"id": i, "text": text, "von": von, "erstellt": f"2027-03-10T10:0{i}:00Z"}
+        l = [z(1, "Kommentar-Antwort erledigt [yt:a]"), z(2, "Kommentar-Antwort erledigt [bu:b]"), z(3, "Kommentar-Antwort offen [yt:a]"), z(4, "Kommentar-Antwort erledigt [yt:c]", "u2")]
+        self.assertEqual(k.abgehakt(l, "u1"), {"bu:b": "2027-03-10T10:02:00Z"})
+        self.assertEqual(k.abgehakt(l, None), {})
+        self.assertEqual(k.offene_antworten(l, {}, [], "u1"), [])                                                   # wird nie als Antwort verschickt
+        n = {"id": "a", "status": "unreplied", "text": "", "publishedAt": "2027-03-10T10:00:00Z", "publicUrl": "", "isOwnEngagement": False, "parentId": None, "serviceType": "tiktok", "author": {"name": None, "username": "Zweitkonto"}, "postId": "p"}
+        self.assertEqual([k.buffer_liste([n], {}, [], x)[0]["nur_eigen"] for x in ([], ["zweitkonto"])], [False, True])
+
     def test_antwort_geht_hoechstens_einmal_raus(self):
         import kommentare as k
         liste = [{"k": "bu:a", "pf": "tiktok", "beantwortet": False}, {"k": "yt:x", "pf": "youtube", "beantwortet": False}]
