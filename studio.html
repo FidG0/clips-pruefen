@@ -231,7 +231,8 @@ let FRAGEN = [], FM = {}, pcZeit = 0, STOPP = {};
 let K = VORSCHAU?.kommentare || null, KA = [], KS = {};
 const KF = { zeige: "offen", pf: "alle" }, KG = { tiktok: 150, instagram: 1000, youtube: 1500 };
 const meineAntworten = k => KA.filter(a => a.text.startsWith(`Kommentar-Antwort aus dem Studio [${k.k}]: `)).sort((a, b) => a.id - b.id).map(a => ({ text: a.text.slice(a.text.indexOf("]: ") + 3), zeit: a.erstellt, ...(KS[a.id] ? { status: KS[a.id].status, info: KS[a.id].text } : { status: "warten", info: "Geht gleich raus, spätestens in 30 Minuten" }) }));
-const istOffen = k => !k.beantwortet && !meineAntworten(k).some(a => ["ok", "unterwegs", "warten"].includes(a.status) && Date.parse(a.zeit) > Date.parse(k.letzte));
+const haken = k => { const h = KA.filter(a => a.text === `Kommentar-Antwort erledigt [${k.k}]` || a.text === `Kommentar-Antwort offen [${k.k}]`).sort((a, b) => b.id - a.id)[0]; return h ? h.text.startsWith("Kommentar-Antwort erledigt") && Date.parse(h.erstellt) >= Date.parse(k.letzte) : !!k.weg; };   // von Hand weggeklickt, ein neuer Kommentar im Gespräch öffnet es wieder
+const istOffen = k => !k.beantwortet && !haken(k) && !meineAntworten(k).some(a => ["ok", "unterwegs", "warten"].includes(a.status) && Date.parse(a.zeit) > Date.parse(k.letzte));
 const kFehler = k => K?.fehler?.[k.k.slice(0, 2)];
 const pcAn = () => Date.now() - pcZeit < 4 * 6e4;
 const antwortZu = q => auftraege.filter(a => a.text.startsWith(`Antwort aus dem Studio [${q.id}:${q.ver}#`)).sort((a, b) => b.id - a.id)[0];
@@ -335,18 +336,21 @@ function start() {
 // ------------------------------------------------------------------ Kommentare
 const kTitel = k => D.folgen.find(f => f.id === k.folge)?.titel || k.titel || "";
 const kUnter = k => kTitel(k) ? `<p class="klein leise">Unter „${esc(kTitel(k))}“</p>` : "";
+const kText = k => k.text ? esc(k.text) : `<span class="leise">${PF[k.pf].name} verrät hier nicht, was in diesem Kommentar steht. Du siehst es nur im Video.</span>`;
+const kDirekt = k => k.pf === "youtube" && !matchMedia("(pointer: coarse)").matches;                      // nur YouTube am PC springt nachweislich bis zum Kommentar
+const kLink = k => kDirekt(k) ? k.url.replace(/\/watch\?v=([\w-]{11})&lc=/, "/shorts/$1?lc=") : k.url;
 function kommentar(k, kurz) {
-  const eig = meineAntworten(k), fremd = k.antworten.filter(a => !(a.eigen && eig.some(e => e.text === a.text))), url = sicher(k.url) || PF[k.pf].konto, sperre = kFehler(k);
+  const schief = meineAntworten(k).filter(a => ["fehler", "unklar"].includes(a.status)).slice(-1), url = sicher(k.url) ? kLink(k) : PF[k.pf].konto, sperre = kFehler(k), offen = istOffen(k);
   const zeile = (wer, t, zusatz) => `<div class="kant"><p class="klein" style="font-weight:700">${esc(wer)}</p><p>${esc(t)}</p>${zusatz || ""}</div>`;
-  return `<article class="komm"><div class="kz">${logo(k.pf)}<div style="flex:1"><h3>${esc(k.autor)}</h3><p class="klein leise">${vor(k.zeit)} auf ${PF[k.pf].name}</p></div>${istOffen(k) ? '<span class="offen">offen</span>' : ""}</div>
-    ${k.zu ? `<p class="klein leise" style="margin-top:8px">Antwort auf: ${esc(k.zu)}</p>` : ""}<p class="ktext${kurz ? " kurz" : ""}">${esc(k.text)}</p>${kUnter(k)}
-    ${kurz ? "" : fremd.map(a => zeile(a.eigen ? "Krumm gebaut" : a.autor, a.text)).join("")}${(kurz ? eig.slice(-1) : eig).map(a => zeile("Deine Antwort", a.text, `<p class="klein" style="color:var(--${a.status === "ok" ? "gut" : ["fehler", "unklar"].includes(a.status) ? "warn" : "leise"})">${esc(a.info)}</p>`)).join("")}
-    <div class="reihe" style="margin-top:12px">${sperre ? "" : `<button class="knopf haupt" data-antworte="${esc(k.k)}">Antworten</button>`}<a class="knopf" href="${esc(url)}" target="_blank" rel="noopener">${sicher(k.url) ? "Zum Kommentar" : "Zum Kanal"}</a></div></article>`;
+  return `<article class="komm"><div class="kz">${logo(k.pf)}<div style="flex:1"><h3>${esc(k.autor)}</h3><p class="klein leise">${vor(k.zeit)} auf ${PF[k.pf].name}</p></div></div>
+    ${k.zu ? `<p class="klein leise" style="margin-top:8px">Antwort auf: ${esc(k.zu)}</p>` : ""}<p class="ktext${kurz ? " kurz" : ""}">${kText(k)}</p>${kUnter(k)}
+    ${kurz ? "" : k.antworten.filter(a => !a.eigen).map(a => zeile(a.autor, a.text)).join("")}${offen ? schief.map(a => zeile("Noch nicht angekommen", a.text, `<p class="klein" style="color:var(--warn)">${esc(a.info)}</p>`)).join("") : ""}
+    <div class="reihe" style="margin-top:12px">${sperre || !offen ? "" : `<button class="knopf haupt" data-antworte="${esc(k.k)}">Antworten</button>`}${offen ? `<button class="knopf" data-haken="${esc(k.k)}">Erledigt</button>` : haken(k) ? `<button class="knopf" data-haken="${esc(k.k)}">Wieder öffnen</button>` : ""}<a class="knopf" href="${esc(url)}" target="_blank" rel="noopener">${!sicher(k.url) ? "Zum Kanal" : kDirekt(k) ? "Zum Kommentar" : "Zum Video"}</a></div></article>`;
 }
 function kommentareStart() {
   if (!K) return "";
-  const offen = K.liste.filter(istOffen), l = (offen.length ? offen : K.liste).slice(0, 3);
-  return `<section><div class="kopfz"><h2>${offen.length ? `Kommentare, ${offen.length} offen` : "Kommentare"}</h2><button data-geh="kommentare">Alle ansehen</button></div><div class="feld">${l.length ? l.map(k => kommentar(k, true)).join("") : `<p class="pad leise">${Object.keys(K.fehler || {}).length ? "Noch nicht alles verbunden, tippe auf „Alle ansehen“." : "Noch keine Kommentare."}</p>`}</div></section>`;
+  const offen = K.liste.filter(istOffen);
+  return `<section><div class="kopfz"><h2>${offen.length ? `Kommentare, ${offen.length} offen` : "Kommentare"}</h2><button data-geh="kommentare">Alle ansehen</button></div><div class="feld">${offen.length ? offen.slice(0, 3).map(k => kommentar(k, true)).join("") : `<p class="pad leise">${Object.keys(K.fehler || {}).length ? "Noch nicht alles verbunden, tippe auf „Alle ansehen“." : "Alles beantwortet."}</p>`}</div></section>`;
 }
 function anderswo() {                                             // Folgen, bei denen die Plattform mehr Kommentare zählt, als hier stehen
   const l = []; for (const f of D.folgen) for (const p of DREI) { const w = f.pf[p], hier = K.liste.filter(k => k.pf === p && k.folge === f.id).reduce((s, k) => s + 1 + k.antworten.length, K.eigene?.[`${p}:${f.id}`] || 0); if (w?.id && w.kommentare > hier) l.push([f, p, w.kommentare - hier]); }
@@ -354,16 +358,17 @@ function anderswo() {                                             // Folgen, bei
 }
 function kommentare() {
   const kopfZ = kopf("Kommentare", K ? `Stand: ${vor(K.stand)}` : "") + `<button class="knopf" data-geh="start" style="margin-bottom:14px">Zurück zum Start</button>`; if (!K) return kopfZ + '<p class="leise">Der erste Abruf läuft in den nächsten 30 Minuten von selbst.</p>';
-  const l = K.liste.filter(k => (KF.zeige === "alle" || istOffen(k)) && (KF.pf === "alle" || k.pf === KF.pf)), chip = (f, w, t) => `<button class="chip" data-kf="${f}" data-w="${w}" aria-pressed="${KF[f] === w}">${t}</button>`, an = anderswo();
-  return kopfZ + `<div class="chips">${chip("zeige", "offen", `Offen (${K.liste.filter(istOffen).length})`)}${chip("zeige", "alle", `Alle (${K.liste.length})`)}</div><div class="chips">${chip("pf", "alle", "Überall")}${DREI.map(p => chip("pf", p, PF[p].name)).join("")}</div>
+  const l = K.liste.filter(k => (KF.zeige === "offen") === istOffen(k) && (KF.pf === "alle" || k.pf === KF.pf)), chip = (f, w, t) => `<button class="chip" data-kf="${f}" data-w="${w}" aria-pressed="${KF[f] === w}">${t}</button>`, an = anderswo();
+  return kopfZ + `<div class="chips">${chip("zeige", "offen", `Offen (${K.liste.filter(istOffen).length})`)}${chip("zeige", "weg", `Erledigt (${K.liste.filter(k => !istOffen(k)).length})`)}</div><div class="chips">${chip("pf", "alle", "Überall")}${DREI.map(p => chip("pf", p, PF[p].name)).join("")}</div>
     ${[["yt", "YouTube"], ["bu", "Instagram und TikTok"]].filter(([k]) => K.fehler?.[k]).map(([k, n]) => `<p class="hinweis">${n}: ${esc(K.fehler[k])}.</p>`).join("")}
+    ${KF.zeige === "offen" ? `<p class="klein leise" style="margin-top:12px">Was du beantwortest, verschwindet beim nächsten Abruf von selbst. Antworten direkt in TikTok werden nicht zuverlässig gemeldet, dafür ist „Erledigt“ da.</p>` : ""}
     <div class="feld" style="margin-top:14px">${l.length ? l.map(k => kommentar(k)).join("") : `<p class="pad leise">${Object.keys(K.fehler || {}).length ? "Hier erscheinen die Kommentare, sobald alles verbunden ist." : KF.zeige === "offen" ? "Nichts offen." : "Hier ist noch nichts."}</p>`}</div>
     ${an.length ? `<section><h2>Direkt auf der Plattform lesen</h2><p class="klein leise" style="margin:6px 0 12px">Diese Kommentare zählt die Plattform, sie stehen aber nicht in dieser Liste.</p><div class="feld">${an.map(([f, p, n]) => `<a class="konto" href="${PF[p].folge(encodeURIComponent(f.pf[p].id))}" target="_blank" rel="noopener">${logo(p)}<span><span style="font-weight:650">${esc(f.titel)}</span><span class="klein leise" style="display:block">${PF[p].name}</span></span><span class="rechts"><span class="zahl">${z(n)}</span></span></a>`).join("")}</div></section>` : ""}
     <section><h2>Zu deinen Kanälen</h2><p class="klein leise" style="margin:6px 0 12px">Facebook und Snapchat lassen sich hier noch nicht lesen.</p><div class="reihe">${Object.values(PF).map(p => `<a class="knopf" href="${p.konto}" target="_blank" rel="noopener">${p.name}</a>`).join("")}</div></section>`;
 }
 function antwortBlatt(id) {
   const k = K?.liste.find(x => x.k === id); if (!k) return toast("Der Kommentar ist nicht mehr in der Liste.");
-  kasten(`<div class="oben"><h3>Antworten auf ${PF[k.pf].name}</h3><button class="knopf" data-tu="zu">Schließen</button></div><div style="padding:4px 16px 40px;max-width:640px;margin:auto"><h2>${esc(k.autor)}</h2><p style="margin-top:8px;white-space:pre-line;overflow-wrap:anywhere">${esc(k.text)}</p>${kUnter(k)}
+  kasten(`<div class="oben"><h3>Antworten auf ${PF[k.pf].name}</h3><button class="knopf" data-tu="zu">Schließen</button></div><div style="padding:4px 16px 40px;max-width:640px;margin:auto"><h2>${esc(k.autor)}</h2><p style="margin-top:8px;white-space:pre-line;overflow-wrap:anywhere">${kText(k)}</p>${kUnter(k)}
     <form id="kantwort" data-k="${esc(k.k)}"><label for="ktextf" style="display:block;margin-top:18px">Deine Antwort</label><textarea id="ktextf" maxlength="${KG[k.pf]}" required style="margin:8px 0 10px"></textarea><button class="knopf haupt" style="width:100%">Öffentlich antworten</button><p class="klein leise" style="margin-top:8px">Erscheint für alle sichtbar unter dem Namen Krumm gebaut. Höchstens ${KG[k.pf]} Zeichen.</p></form></div>`);
   $("#ktextf").focus();
 }
@@ -534,12 +539,13 @@ document.addEventListener("load", e => { if (e.target.tagName === "IMG" && e.tar
 document.addEventListener("error", e => { if (e.target.tagName === "IMG" || e.target.tagName === "image") e.target.remove(); }, true);
 document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".fenster")) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
 document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-geh],[data-tu],[data-f],[data-tag],[data-folge],[data-plan],[data-frage],[data-kf],[data-antworte]"); if (!b || e.target.closest("a")) return;
+  const b = e.target.closest("[data-geh],[data-tu],[data-f],[data-tag],[data-folge],[data-plan],[data-frage],[data-kf],[data-antworte],[data-haken]"); if (!b || e.target.closest("a")) return;
   const d = b.dataset;
   if (d.geh) geh(d.geh);
   else if (d.f) { F[d.f] = d.w; const y = scrollY; zeichne(); scrollTo(0, y); }
   else if (d.kf) { KF[d.kf] = d.w; const y = scrollY; zeichne(); scrollTo(0, y); }
   else if (d.antworte) antwortBlatt(d.antworte);
+  else if (d.haken) { const k = K?.liste.find(x => x.k === d.haken); if (!k) return; const zu = istOffen(k); b.disabled = true; if (await schicken(`Kommentar-Antwort ${zu ? "erledigt" : "offen"} [${k.k}]`, zu ? "Weg. Du findest es unter „Erledigt“." : "Steht wieder unter „Offen“.")) { const y = scrollY; zeichne(); scrollTo(0, y); } else b.disabled = false; }
   else if (d.tag) springe(d.tag);
   else if (d.tu === "zu") zu();
   else if (d.tu === "neu") laden();

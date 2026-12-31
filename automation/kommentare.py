@@ -24,6 +24,9 @@ MUSTER = re.compile(r"^Kommentar-Antwort aus dem Studio \[((?:yt|bu):[^\]\s]{1,2
 GRENZE = {"tiktok": 150, "instagram": 1000, "youtube": 1500}
 
 
+ABGEHAKT = re.compile(r"^Kommentar-Antwort (erledigt|offen) \[((?:yt|bu):[^\]\s]{1,200})\]$")   # Knopf „Erledigt“ in der App, wird nie verschickt
+
+
 def zeit(s):
     return dt.datetime.fromisoformat(s.replace("Z", "+00:00"))
 
@@ -58,10 +61,10 @@ def folge_zu(n, posts, folgen):
     return (nah[0]["id"], "") if len(nah) == 1 else (None, titel[:120])
 
 
-def buffer_liste(knoten, posts, folgen):
+def buffer_liste(knoten, posts, folgen, namen=frozenset()):
     """posts = info.metriken (Buffer-Nummer -> Titel), folgen = info.studio.folgen. Eigene Antworten stehen bei dem Kommentar, dem sie gelten."""
     aus, nach = [], {n["id"]: n for n in knoten}
-    eigen = lambda n: bool(n.get("isOwnEngagement")) or n["author"]["username"].lower().lstrip("@") in EIGENE_NAMEN
+    eigen = lambda n: bool(n.get("isOwnEngagement")) or n["author"]["username"].lower().lstrip("@") in EIGENE_NAMEN | set(namen)
     wann, wurzel = lambda n: n.get("publishedAt") or n["createdAt"], lambda n: n.get("parentId") or n["id"]
     knoten = [n for n in knoten if not (n.get("isDeleted") or n.get("isHidden")) and n["serviceType"] in ("instagram", "tiktok")]
     meine, vergeben = [n for n in knoten if eigen(n)], set()
@@ -76,7 +79,7 @@ def buffer_liste(knoten, posts, folgen):
         vergeben |= {m["id"] for m in ant}
         folge, titel = folge_zu(n, posts, folgen)
         eltern = nach.get(n.get("parentId"))
-        aus.append({"nur_eigen": False, "k": "bu:" + n["id"], "pf": n["serviceType"], "autor": n["author"].get("name") or n["author"]["username"], "text": n.get("text") or "(Bild oder Sticker, ohne Text)",
+        aus.append({"nur_eigen": False, "k": "bu:" + n["id"], "pf": n["serviceType"], "autor": n["author"].get("name") or n["author"]["username"], "text": n.get("text") or "",
                     "zeit": wann(n), "letzte": wann(n), "url": n.get("publicUrl") or "", "folge": folge, "titel": titel, "zu": (eltern.get("text") or "")[:120] if eltern else "",
                     "beantwortet": n["status"] in ("replied", "replying") or bool(ant),
                     "antworten": [{"autor": "Krumm gebaut", "text": m.get("text") or "", "zeit": wann(m), "eigen": True} for m in ant]})
@@ -165,6 +168,18 @@ def offene_antworten(zeilen, stand, liste, konto):
     return aus
 
 
+def abgehakt(zeilen, konto):
+    """{Kommentar: Zeitpunkt} für alles, was Marvin in der App weggeklickt und nicht wieder geöffnet hat."""
+    aus = {}
+    for z in sorted(zeilen, key=lambda z: z["id"]):
+        m = ABGEHAKT.match(z.get("text") or "")
+        if m and konto and z.get("von") == konto:
+            aus.pop(m[2], None)
+            if m[1] == "erledigt":
+                aus[m[2]] = z["erstellt"]
+    return aus
+
+
 def senden(offen, stand, merken, sender, jetzt):
     for z, ziel, k, text in offen:
         nr, neu = str(z["id"]), lambda s, t, **x: {"k": ziel, "status": s, "text": t, "antwort": text, "zeit": z["erstellt"], "am": jetzt.isoformat(), **x}
@@ -214,14 +229,20 @@ def main():
             zugang[art] = k(sb)
         except (Exception, SystemExit) as e:  # noqa: BLE001
             fehler[art] = "Freigabe fehlt noch" if art == "yt" else "nicht erreichbar"; print(text, "Zugang:", type(e).__name__)
-    zeilen = sb.holen("haus_auftraege", "select=id,text,erstellt,von&text=like.Kommentar-Antwort*&order=id.desc&limit=100")
+    zeilen = sb.holen("haus_auftraege", "select=id,text,erstellt,von&text=like.Kommentar-Antwort%20aus*&order=id.desc&limit=100")
+    haken = [z for wort in ("erledigt", "offen") for z in sb.holen("haus_auftraege", f"select=id,text,erstellt,erledigt,von&text=like.Kommentar-Antwort%20{wort}*&order=id.desc&limit=500")]
+    konto = sb.info_lesen("studio_konto", {}) or {}
     merken = lambda: sb.info_schreiben("studio_kommentar_antworten", stand)
-    offen = offene_antworten(zeilen, stand, alt.get("liste") or [], (sb.info_lesen("studio_konto", {}) or {}).get("von"))
+    offen = offene_antworten(zeilen, stand, alt.get("liste") or [], konto.get("von"))
     senden(offen, stand, merken, zugang, jetzt)
     nachsehen(stand, zugang.get("bu"), jetzt); merken()
     for z, *_ in offen:                                               # abhaken, damit der PC sie nicht als Auftrag liest und die Flutbremse (50 offene) frei bleibt
         if str(z["id"]) in stand:
             lib._anfrage(f"{sb.url}/rest/v1/haus_auftraege?id=eq.{int(z['id'])}", "PATCH", {"erledigt": jetzt.isoformat(), "ergebnis": stand[str(z["id"])]["text"][:200]}, {**sb.kopf, "Prefer": "return=minimal"})
+    for z in haken:
+        if not z.get("erledigt"):
+            lib._anfrage(f"{sb.url}/rest/v1/haus_auftraege?id=eq.{int(z['id'])}", "PATCH", {"erledigt": jetzt.isoformat(), "ergebnis": "vermerkt"}, {**sb.kopf, "Prefer": "return=minimal"})
+    weg = abgehakt(haken, konto.get("von"))
     liste, eigene = [], {}
     nachts = 1 <= jetzt.astimezone(ZoneInfo("Europe/Berlin")).hour < 7 and not offen
     for art in ("bu", "yt"):
@@ -230,7 +251,7 @@ def main():
             if art not in zugang or (art == "bu" and nachts):
                 liste += bisher; eigene.update({k: v for k, v in (alt.get("eigene") or {}).items() if k.startswith("youtube") == (art == "yt")}); continue
             roh = zugang[art].lesen()
-            neu = yt_liste(roh) if art == "yt" else buffer_liste(roh, sb.info_lesen("metriken", {}) or {}, (sb.info_lesen("studio", {}) or {}).get("folgen") or [])
+            neu = yt_liste(roh) if art == "yt" else buffer_liste(roh, sb.info_lesen("metriken", {}) or {}, (sb.info_lesen("studio", {}) or {}).get("folgen") or [], konto.get("eigene") or [])
             for k in neu:
                 if not k.pop("nur_eigen"):
                     liste.append(k)
@@ -242,6 +263,7 @@ def main():
     ok = {v["k"] for v in stand.values() if v["status"] in ("ok", "unterwegs") and zeit(v["am"]) > jetzt - dt.timedelta(hours=1)}   # die Plattform zeigt sie oft erst später, danach zählt nur sie
     for k in liste:
         k["beantwortet"] = k["beantwortet"] or k["k"] in ok
+        k["weg"] = k["k"] in weg and zeit(weg[k["k"]]) >= zeit(k["letzte"])
     liste = sorted(liste, key=lambda k: zeit(k["letzte"]), reverse=True)[:100]
     sb.info_schreiben("studio_kommentare", {"stand": jetzt.isoformat(), "fehler": fehler, "liste": liste, "eigene": eigene})
     print("Kommentare:", len(liste), "Antworten bearbeitet:", len(offen), "Fehler:", sorted(fehler))
