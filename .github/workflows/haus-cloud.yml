@@ -1,0 +1,22 @@
+name: Haus Cloud-Teil (alle 30 Minuten)
+# 17.12.2026: Agenten-Haus auch bei PC aus aktuell halten (Projekt-Check, Projekt-Post, offene PRs aller Projekte).
+# Gestartet von Supabase pg_cron "haus-cloud-30min" über public.github_dispatch (GitHub-Zeitpläne feuern in diesem Repo nie).
+# Repo ist öffentlich: das Skript schreibt nur Zahlen ins Log, nie Inhalte.
+on:
+  workflow_dispatch:
+concurrency:
+  group: haus-cloud
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_SECRET: ${{ secrets.SUPABASE_SECRET }}
+      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: automation
+        run: python3 stopp.py --probe
