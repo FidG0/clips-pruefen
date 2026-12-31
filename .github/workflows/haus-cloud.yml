@@ -25,6 +25,18 @@ jobs:
         if: env.SUPABASE_SECRET != ''
         working-directory: automation
         run: python3 haus_cloud.py
+  stopp:                        # Marvins Nein aus der App: geplante Folge zurückhalten (umkehrbar), sein Ja dazu vom 31.12.2026
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SUPABASE_SECRET: ${{ secrets.SUPABASE_SECRET }}
+      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Geplante Folgen mit Nein zurückhalten
+        if: env.SUPABASE_SECRET != ''
+        working-directory: automation
+        run: python3 stopp.py
   studio:                       # eigener Job: ein Fehler hier hält das Haus nicht an
     runs-on: ubuntu-latest
     timeout-minutes: 5
