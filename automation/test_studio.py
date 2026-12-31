@@ -160,6 +160,9 @@ class Stopp(unittest.TestCase):
             self.assertEqual(b.gql.call_args[0][1]["i"], {"id": "t1", "text": posts["tiktok"][0]["text"], "saveToDraft": True})
             b.gql.return_value = {"editPost": {"message": "geht nicht"}}
             self.assertFalse(st.stoppe(self.P, mock.Mock(), b, posts)[0])
+        with mock.patch.object(st.lib, "_roh", side_effect=RuntimeError("HTTP 403 bei x")):
+            fertig, text = st.stoppe(self.P, mock.Mock(), b, {"tiktok": [], "instagram": []})
+            self.assertTrue(fertig); self.assertIn("Claude nimmt sie am PC raus", text)
 
 
 if __name__ == "__main__":

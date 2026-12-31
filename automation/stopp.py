@@ -121,7 +121,10 @@ def stoppe(p, yt, b, posts):
         else:
             aus.append("YouTube: nichts Geplantes gefunden, prüft Claude am PC")
     except Exception as e:  # noqa: BLE001
-        fertig = False; aus.append("YouTube: hat nicht geklappt, neuer Versuch folgt"); print("YouTube-Fehler", type(e).__name__)
+        if str(e).startswith("HTTP 403"):                    # Zugang gehört noch zum alten Kanal, wiederholen hilft nicht
+            aus.append("YouTube: unser Zugang darf dort noch nichts ändern, Claude nimmt sie am PC raus"); print("YouTube 403")
+        else:
+            fertig = False; aus.append("YouTube: hat nicht geklappt, neuer Versuch folgt"); print("YouTube-Fehler", type(e).__name__)
     for pf, name in (("tiktok", "TikTok"), ("instagram", "Instagram")):
         try:
             treffer = passende(posts[pf], titel, zeit(p["zeit"]))
