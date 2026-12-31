@@ -106,5 +106,23 @@ class T(unittest.TestCase):
             s.tiktok_lesen("<html>Bitte bestätigen</html>")
 
 
+class Fragen(unittest.TestCase):
+    def test_antwort_gilt_nur_fuer_die_gesehene_fassung(self):
+        import fragen as f
+        q = f.frage_bauen("test-farbe", "Welche Farbe?", "Testthread", ["Rot", "Blau"], "Blau")
+        neu = f.frage_bauen("test-farbe", "Welche Farbe wirklich?", "Testthread", ["Rot", "Blau"])
+        z = lambda i, wahl, text, ver=q["ver"], von="k": {"id": i, "von": von, "erstellt": "x", "text": f"Antwort aus dem Studio [test-farbe:{ver}#{wahl}]: {text}"}
+        zeilen = [z(1, 0, "Rot"), z(3, 1, "Blau"), z(2, 0, "Rot"), z(9, 0, "Rot", von=None), z(8, 7, "?")]
+        self.assertEqual(f.antwort(q, zeilen)["wahl"], "Blau")
+        self.assertIsNone(f.antwort(neu, zeilen))
+        self.assertIsNone(f.antwort(q, [z(4, "frei", "lieber Grün")])["wahl"])
+
+    def test_frage_wird_geprueft(self):
+        import fragen as f
+        for falsch in (("Groß", ["Ja"], "", False), ("test-a", [], "", False), ("test-a", ["Ja"], "Nein", False), ("test-a", ["Ja"], "", True)):
+            with self.assertRaises(ValueError):
+                f.frage_bauen(falsch[0], "?", "T", falsch[1], falsch[2], ansehen=falsch[3])
+
+
 if __name__ == "__main__":
     unittest.main()

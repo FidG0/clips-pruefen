@@ -74,7 +74,8 @@ section{margin-top:30px}
 .untertitel{font-size:14px;line-height:1.28;margin-top:7px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 /* Frage */
 .frage{background:var(--gelb);color:var(--gelb-ink);border-radius:var(--rund);display:grid;grid-template-columns:104px 1fr;gap:14px;padding:12px;align-items:center}
-.frage .bild{border-radius:11px}
+.frage .bild{border-radius:11px}.frage+.frage{margin-top:12px}.frage.ohne{grid-template-columns:1fr;padding:16px}
+.wahl{display:grid;gap:10px;margin-top:18px}.wahl .knopf{width:100%;min-height:54px}.bilder{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.bilder img{width:100%;border-radius:14px}.bilder figure{margin:0}.bilder.eins{grid-template-columns:1fr}.antwort{padding:13px 16px}.antwort+.antwort{border-top:1px solid var(--linie)}
 .knopf{min-height:46px;border-radius:12px;padding:0 15px;font-weight:700;background:var(--feld2);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink)}
 .knopf.haupt{background:var(--gelb);color:var(--gelb-ink)}
 .frage .knopf{padding:8px 13px;line-height:1.2;background:var(--gelb-ink);color:var(--gelb)}
@@ -221,6 +222,12 @@ const fassung = p => mediaVon(p.yt)?.f || "";
 const urteil = p => auftraege.filter(a => /^(Freigabe|Ablehnung) aus dem Studio/.test(a.text) && a.text.includes(`„${p.titel}“`) && a.text.includes(`[${fassung(p)}]`)).sort((a, b) => b.id - a.id)[0]?.text.split(" ")[0];   // das neueste zählt
 const kritik = p => auftraege.some(a => a.text.startsWith("Wunsch") && a.text.includes(`„${p.titel}“`));
 const wartend = () => D.plan.filter(p => p.stand === "wartet" && !urteil(p));
+// Fragen aller Threads: je Frage eine Zeile info.studio_frage_*, die Antwort gilt nur für die gesehene Fassung
+let FRAGEN = [], FM = {}, pcZeit = 0;
+const pcAn = () => Date.now() - pcZeit < 4 * 6e4;
+const antwortZu = q => auftraege.filter(a => a.text.startsWith(`Antwort aus dem Studio [${q.id}:${q.ver}#`)).sort((a, b) => b.id - a.id)[0];
+const antwortText = a => a.text.replace(/^[^\]]*\]: /, "").replace(/ \(Frage: [\s\S]*$/, "");
+const offeneFragen = () => FRAGEN.filter(q => q.status === "offen" && !antwortZu(q));
 const ausgeblieben = () => D.plan.filter(p => p.stand === "ausgeblieben");
 
 // ------------------------------------------------------------------ Bausteine
@@ -294,13 +301,21 @@ function funde() {
 const buchung = f => { const s = DREI.map(p => auf(f, p)), g = summe(s); return `<button class="buchung" ${oeffner(f)}>${bild(f.id, "")}<span><span class="t">${esc(f.titel)}</span><span class="klein leise">${tagName(f.zeit)}, ${uhr(f.zeit)}${auf(f, "instagram") == null ? ", noch ohne Instagram" : ""}</span></span><span style="text-align:right"><span class="zahl" style="font-size:18px">${z(alle(f))}</span><span class="mini" aria-hidden="true">${DREI.map((p, i) => s[i] ? `<i style="width:${s[i] / g * 100}%;background:var(${PF[p].farbe})"></i>` : "").join("")}</span></span></button>`; };
 const legende = () => `<p class="klein leise reihe" style="gap:14px;margin-bottom:10px">${DREI.map(p => `<span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:var(${PF[p].farbe});margin-right:6px"></i>${PF[p].name}</span>`).join("")}</p>`;
 const frage = p => `<div class="frage"><button ${oeffner(p)} aria-label="Folge ansehen">${bild(p.yt, p.titel)}</button><div><p class="klein" style="font-weight:650">${kritik(p) ? "Deine Kritik ist angekommen" : "Wartet auf dein Ja"}</p><h2 style="margin:3px 0 4px">${esc(p.titel)}</h2><p class="klein">${ARTEN[p.art] || ""}, geplant ${tagKlein(p.zeit)} um ${uhr(p.zeit)}</p><div class="reihe" style="margin-top:12px"><button class="knopf" ${oeffner(p)}>${mediaVon(p.yt)?.v ? "Jetzt ansehen" : "Mehr dazu"}</button></div></div></div>`;
+const frageKarte = q => { const m = q.medien[0], u = m && FM[m.b]?.u; return `<div class="frage${u ? "" : " ohne"}">${u ? `<button data-frage="${esc(q.id)}" aria-label="Frage öffnen"><span class="bild"><img src="${esc(u)}" alt="" style="position:absolute;inset:0"></span></button>` : ""}<div><p class="klein" style="font-weight:650">${esc(q.thread)}</p><h2 style="margin:3px 0 4px">${esc(q.frage)}</h2><div class="reihe" style="margin-top:12px"><button class="knopf" data-frage="${esc(q.id)}">Ansehen und antworten</button></div></div></div>`; };
+const weg = a => a.erledigt ? "Auf dem PC angekommen" : pcAn() ? "Gespeichert, geht gleich an den PC" : "Gespeichert. Claude macht weiter, sobald dein PC läuft";
+function antworten() {                                            // was mit den letzten Antworten passiert ist
+  const neu = t => jetzt() - Date.parse(t) < 24 * H, l = [];
+  for (const q of FRAGEN) { const a = antwortZu(q); if (q.status === "zu" ? neu(q.zu) : a) l.push([q.zu || a.erstellt, q.frage, a ? antwortText(a) : "", q.status === "zu" ? q.ergebnis : weg(a), q.status === "offen" ? q.id : ""]); }
+  for (const a of auftraege) { const m = a.text.match(/^(Freigabe|Ablehnung) aus dem Studio: (?:Ja|Nein) für „(.+?)“,/); if (m && neu(a.erstellt)) l.push([a.erstellt, m[2], m[1] === "Freigabe" ? "Ja" : "Nein", weg(a), ""]); }
+  return l.length ? `<section><div class="kopfz"><h2>Deine Antworten</h2></div><div class="feld">${l.sort((a, b) => Date.parse(b[0]) - Date.parse(a[0])).map(([, f, a, s, id]) => `<div class="antwort"><p class="klein leise">${esc(f)}</p>${a ? `<p style="font-weight:700">${esc(a)}</p>` : ""}<p class="klein">${esc(s)}</p>${id ? `<button class="textknopf" data-frage="${esc(id)}">Antwort ändern</button>` : ""}</div>`).join("")}</div></section>` : "";
+}
 function start() {
   const w = wartend(), next = termine().filter(t => !t.online && t.stand !== "offen" && Date.parse(t.zeit) > jetzt() - 30 * 6e4).slice(0, 10), fu = funde();
   const nochFertig = termine().filter(t => !t.online && !["offen", "ausgeblieben"].includes(t.stand) && Date.parse(t.zeit) > jetzt()), luecke = termine().find(t => t.stand === "offen" && Date.parse(t.zeit) > jetzt());
   const v = D.verlauf, w1 = v.length > 1 ? DREI.map(p => zuwachs(p, "aufrufe")).filter(Boolean) : [], aus = ausgeblieben();
   return hero() + `<div class="lage"><div><b class="zahl">${w1.length ? "+" + z(summe(w1.map(x => x.d))) : "folgt"}</b><span>${w1.length ? `Aufrufe ${w1[0].tag}` : "Zuwachs, braucht zwei ganze Tage"}</span></div><div><b class="zahl">${nochFertig.length}</b><span>Folgen fertig auf Vorrat</span></div><div><b class="zahl">${luecke ? `${wtag(luecke.zeit)}, ${tm(luecke.zeit)}` : "keine"}</b><span>erste Lücke im Plan</span></div></div>` + standzeile() +
     (aus.length ? `<section class="feld pad" style="margin:0 0 16px;box-shadow:inset 0 0 0 2px var(--warn)"><h2>${aus.length === 1 ? "Eine Folge ist" : `${aus.length} Folgen sind`} nicht erschienen</h2><p class="klein" style="margin-top:6px">${aus.map(p => `${esc(p.titel)} (${tagKlein(p.zeit)}, ${uhr(p.zeit)})`).join("<br>")}</p></section>` : "") +
-    (w.length ? `<section style="margin-top:8px">${w.map(frage).join("")}</section>` : "") +
+    (w.length || offeneFragen().length ? `<section style="margin-top:8px"><div class="kopfz"><h2>Wartet auf dich</h2><span class="klein leise">${pcAn() ? "PC an, Claude hört mit" : "PC aus, Antworten werden gespeichert"}</span></div>${offeneFragen().map(frageKarte).join("")}${w.map(frage).join("")}</section>` : "") + antworten() +
     `<div class="zwei"><section><div class="kopfz"><h2>Deine Kanäle</h2></div><div class="feld">${konten()}</div></section>
     ${fu.length ? `<section><div class="kopfz"><h2>Was auffällt</h2><button data-geh="analyse">Analyse</button></div><div class="feld">${fu.map(([a, t, id]) => `<div class="fund"${id ? ` data-folge="${esc(id)}" style="cursor:pointer"` : ""}><b class="zahl">${a}</b><p class="klein">${t}</p></div>`).join("")}</div></section>` : ""}</div>` +
     `<section><div class="kopfz"><h2>Kommt als Nächstes</h2><button data-geh="kalender">Kalender</button></div><div class="streifen">${next.map(t => `<button ${oeffner(t)}>${bild(t.yt, t.titel, `<span class="marke2">${iso(t.zeit) === iso(jetzt()) ? "" : wtag(t.zeit) + " "}${uhr(t.zeit)}</span>`)}<span class="untertitel">${esc(t.titel)}</span></button>`).join("") || '<p class="leise">Gerade ist nichts eingeplant.</p>'}</div></section>` +
@@ -432,6 +447,19 @@ function blatt(id, planZeit) {
   });
   const d = $("#blatt"); if (!d.open) { d.showModal(); try { history.pushState({ blatt: 1 }, ""); } catch {} } d.scrollTop = 0;
 }
+function frageBlatt(id) {
+  const q = FRAGEN.find(x => x.id === id); if (!q || q.status !== "offen") return toast("Diese Frage ist schon erledigt.");
+  const alt = antwortZu(q), v = q.medien.find(m => m.art === "video"), zuerst = q.ansehen && v;
+  kasten(`<div class="oben"><h3>${esc(q.thread)}</h3><button class="knopf" data-tu="zu">Schließen</button></div><div style="padding:4px 16px 40px;max-width:640px;margin:auto"><h1 style="font-size:27px">${esc(q.frage)}</h1>${q.text ? `<p style="margin-top:10px;white-space:pre-line">${esc(q.text)}</p>` : ""}
+    ${q.medien.length ? `<div class="bilder ${q.medien.length < 2 ? "eins" : ""}" style="margin-top:16px">${q.medien.map(m => m.art === "video" ? `<div class="film" style="grid-column:1/-1"><video controls playsinline preload="metadata" poster="${esc(FM[m.b]?.u || "")}" src="${esc(FM[m.p]?.u || "")}"></video></div>` : `<figure><a href="${esc(FM[m.p]?.u || "#")}" target="_blank" rel="noopener"><img src="${esc(FM[m.p]?.u || "")}" alt="${esc(m.titel || "Bild zur Frage")}"></a>${m.titel ? `<figcaption class="klein" style="margin-top:6px">${esc(m.titel)}</figcaption>` : ""}</figure>`).join("")}</div>` : ""}
+    ${alt ? `<p class="hinweis">Deine letzte Antwort: ${esc(antwortText(alt))}</p>` : ""}
+    <form id="antwort" data-id="${esc(q.id)}" data-ver="${esc(q.ver)}"><label for="atext" style="display:block;margin-top:18px">Dazu sagen, wenn du magst</label><textarea id="atext" maxlength="1200" style="margin-top:8px"></textarea>
+    ${zuerst ? '<p class="klein leise" id="erst" style="margin-top:12px">Schau das Video erst ganz an, dann geht der Rest auf.</p>' : ""}
+    <div class="wahl">${q.optionen.map((o, i) => `<button class="knopf ${o === q.empfehlung ? "haupt" : ""}" data-wahl="${i}" ${zuerst && !/^nein/i.test(o) ? "disabled data-zu" : ""}>${esc(o)}${o === q.empfehlung ? " (Empfehlung)" : ""}</button>`).join("")}<button class="knopf" data-wahl="frei">Nur den Text schicken</button></div></form></div>`);
+  $("#blatt").scrollTop = 0;
+  if (zuerst) $("#blatt video").addEventListener("timeupdate", e => { if (gesehen(e.target) >= .95) { document.querySelectorAll("[data-zu]").forEach(b => { b.disabled = false; }); $("#erst")?.remove(); } });
+}
+const gesehen = v => { let s = 0; for (let i = 0; i < v.played.length; i++) s += v.played.end(i) - v.played.start(i); return v.duration ? s / v.duration : 0; };   // Vorspulen zählt nicht
 const zu = () => { const d = $("#blatt"); if (d.open) d.close(); };
 $("#blatt").addEventListener("close", () => { $("#blatt").innerHTML = ""; try { if (history.state?.blatt) history.back(); } catch {} });
 addEventListener("popstate", e => { if ($("#blatt").open) return $("#blatt").close(); const a = e.state?.a || "start"; if (a !== ansicht) { ansicht = a; zeichne(true); } });
@@ -441,7 +469,7 @@ async function schicken(text) {
   if (VORSCHAU) { toast("Das ist die Vorschau, hier geht noch nichts raus. Schreib es mir einfach in den Chat."); return false; }
   const { data, error } = await sb.from("haus_auftraege").insert({ art: "inbox", text }).select("id,text,erstellt,erledigt");
   if (error) { toast(navigator.onLine ? "Das hat nicht geklappt: " + error.message : "Kein Netz, es wurde nichts verschickt."); return false; }
-  auftraege.push(...(data || [])); toast("Angekommen. Claude übernimmt es beim nächsten Lauf am PC."); return true;
+  auftraege.push(...(data || [])); toast(pcAn() ? "Angekommen. Dein PC ist an, Claude bekommt es gleich." : "Gespeichert. Dein PC ist gerade aus, Claude macht weiter, sobald er läuft."); return true;
 }
 
 // ------------------------------------------------------------------ Zeichnen und Bedienen
@@ -460,7 +488,7 @@ document.addEventListener("load", e => { if (e.target.tagName === "IMG" && e.tar
 document.addEventListener("error", e => { if (e.target.tagName === "IMG" || e.target.tagName === "image") e.target.remove(); }, true);
 document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".fenster")) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
 document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-geh],[data-tu],[data-f],[data-tag],[data-folge],[data-plan]"); if (!b || e.target.closest("a")) return;
+  const b = e.target.closest("[data-geh],[data-tu],[data-f],[data-tag],[data-folge],[data-plan],[data-frage]"); if (!b || e.target.closest("a")) return;
   const d = b.dataset;
   if (d.geh) geh(d.geh);
   else if (d.f) { F[d.f] = d.w; const y = scrollY; zeichne(); scrollTo(0, y); }
@@ -474,6 +502,7 @@ document.addEventListener("click", async e => {
   else if (d.tu === "eintragen") eintragen(d.pf);
   else if (d.tu === "geldein") geldEintragen();
   else if (d.tu === "raus") { await sb.auth.signOut(); }
+  else if (d.frage) frageBlatt(d.frage);
   else if (d.folge || d.plan) blatt(d.folge, d.plan);
 });
 const kasten = h => { $("#blatt").innerHTML = h; if (!$("#blatt").open) { $("#blatt").showModal(); try { history.pushState({ blatt: 1 }, ""); } catch {} } };
@@ -485,6 +514,13 @@ function eintragen(p) {
 document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target;
   if (f.id === "wunsch") { const t = f.querySelector("textarea"); if (t.value.trim().length < 3) return t.focus(); if (await schicken(`Wunsch aus dem Studio zu „${f.dataset.titel}“: ${t.value.trim()}`)) t.value = ""; }
+  if (f.id === "antwort") {
+    const w = e.submitter?.dataset.wahl ?? "frei", t = $("#atext").value.trim(), q = FRAGEN.find(x => x.id === f.dataset.id);
+    if (!q || q.ver !== f.dataset.ver) { zu(); return toast("Die Frage hat sich gerade geändert. Bitte noch einmal ansehen."); }
+    if (w === "frei" && t.length < 2) return $("#atext").focus();
+    const auf = [...f.querySelectorAll("button")].filter(b => !b.disabled); auf.forEach(b => { b.disabled = true; });
+    if (await schicken(`Antwort aus dem Studio [${q.id}:${q.ver}#${w}]: ${w === "frei" ? t : q.optionen[+w] + (t ? `. Dazu: ${t}` : "")} (Frage: ${q.frage.slice(0, 300)})`)) { zu(); zeichne(); } else auf.forEach(b => { b.disabled = false; });
+  }
   if (f.id === "eigen") { const zahl = n => { const t = f.elements[n].value.replace(/\D/g, ""); return t ? +t : null; }, a = eigene(), w = { aufrufe: zahl("aufrufe"), follower: zahl("follower"), zeit: new Date().toISOString() }; if (w.aufrufe == null && w.follower == null) delete a[f.dataset.pf]; else a[f.dataset.pf] = w; merk.setz("eigene", a); zu(); zeichne(); }
   if (f.id === "geldf") { const b = parseFloat($("#geldwert").value.replace(/\./g, "").replace(",", ".")), a = eigene(); if (b >= 0) a.geld = { betrag: b, zeit: new Date().toISOString() }; else delete a.geld; merk.setz("eigene", a); zu(); zeichne(); }
   if (f.id === "login") { const { error } = await sb.auth.signInWithPassword({ email: $("#mail").value.trim(), password: $("#pw").value }); $("#lfehler").textContent = error ? (navigator.onLine ? "E-Mail oder Passwort stimmt nicht." : "Kein Netz.") : ""; if (!error) { $("#pw").value = ""; laden(); } }
@@ -506,6 +542,17 @@ async function medienLaden() {                                   // Titelbilder 
   const { data: l } = await sb.storage.from("vorschau").createSignedUrls(pfade, 6 * 3600), u = Object.fromEntries((l || []).map(x => [x.path, x.signedUrl]));
   MED = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, { b: u[x.b], v: u[x.v], f: x.f }])); medienBis = Date.now() + 5 * H;
 }
+async function live() {                                          // Fragen, Antworten und PC-Herzschlag, alle 10 Sekunden solange die App offen ist
+  const [f, a, p] = await Promise.all([sb.from("info").select("schluessel,wert").like("schluessel", "studio_frage_%"), sb.from("haus_auftraege").select("id,text,erstellt,erledigt").like("text", "%aus dem Studio%").order("id", { ascending: false }).limit(200), sb.from("haus_stand").select("stand").eq("teil", "puls").maybeSingle()]);
+  if (f.error || a.error) return false;
+  const alt = JSON.stringify([FRAGEN, auftraege, pcAn()]);
+  const neu = (f.data || []).map(x => x.wert).filter(q => q?.id && Array.isArray(q.medien) && Array.isArray(q.optionen)).sort((x, y) => Date.parse(y.gestellt) - Date.parse(x.gestellt));
+  const fehlt = [...new Set(neu.filter(q => q.status === "offen").flatMap(q => q.medien.flatMap(m => [m.p, m.b])))].filter(x => !(FM[x]?.bis > Date.now()));
+  if (fehlt.length) { const { data } = await sb.storage.from("vorschau").createSignedUrls(fehlt, 6 * 3600); for (const x of data || []) if (x.signedUrl) FM[x.path] = { u: x.signedUrl, bis: Date.now() + 5 * H }; }
+  FRAGEN = neu; auftraege = a.data || []; if (p.data?.stand) pcZeit = Date.parse(p.data.stand);
+  return alt !== JSON.stringify([FRAGEN, auftraege, pcAn()]);
+}
+const ruhig = () => !$("#blatt").open && !document.activeElement?.matches("#app input, #app select");
 async function laden() {
   if (laedt) return; laedt = true; document.querySelector('[data-tu="neu"]')?.classList.add("dreht");
   try {
@@ -514,10 +561,9 @@ async function laden() {
     if (!session) { if (!navigator.onLine && alt) { D = alt; offline = true; laedt = false; return zeichne(); } laedt = false; return anmeldenZeigen(); }
     merk.setz("konto", konto);
     if (!D && alt) { D = alt; zeichne(); }
-    const [i, a] = await Promise.all([sb.from("info").select("wert").eq("schluessel", "studio").maybeSingle(), sb.from("haus_auftraege").select("id,text,erstellt,erledigt").like("text", "%aus dem Studio%").order("id", { ascending: false }).limit(200)]);
+    const [i] = await Promise.all([sb.from("info").select("wert").eq("schluessel", "studio").maybeSingle(), live().catch(() => {})]);
     if (i.error) throw i.error;
     if (i.data?.wert) { D = i.data.wert; for (const p of D.plan) p.yt ||= p.titel; offline = false; merk.setz("stand-" + konto, D); }
-    auftraege = a.data || [];
     try { await medienLaden(); } catch {}
     for (const p of D?.plan || []) if (!MED[p.yt] && MED[p.titel]) MED[p.yt] = MED[p.titel];      // erst nach der Freigabe bekommt die Folge eine YouTube-Kennung
     if (!D) { $("#app").hidden = false; $("#login").hidden = true; $("#app").innerHTML = kopf("Noch keine Zahlen", "Der erste Abruf läuft in den nächsten 30 Minuten von selbst."); }
@@ -529,6 +575,7 @@ else {
   sb = supabase.createClient("https://ycmecdixsdfhcspqeinw.supabase.co", "sb_publishable_cyLyZvgu7N2RbPv58E7aBA_AigcopE6");
   sb.auth.onAuthStateChange(e => { if (e === "SIGNED_OUT") { const k = merk.lies("konto"); if (k) merk.weg("stand-" + k); merk.weg("konto"); anmeldenZeigen(); } });
   laden(); setInterval(() => { if (!document.hidden) laden(); }, 5 * 6e4);
+  setInterval(async () => { if (document.hidden || !D || laedt) return; try { if (await live() && ruhig()) { const y = scrollY; zeichne(); scrollTo(0, y); } } catch {} }, 1e4);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) laden(); });
 }
 }
