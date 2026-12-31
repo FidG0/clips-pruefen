@@ -64,6 +64,13 @@ def yt_lesen(yt, vid):
     return v[0] if v else None
 
 
+def yt_suchen(yt, p):
+    """Kennung zu einer Planzeile ohne Kennung: genau ein eigenes Video mit demselben Termin."""
+    st = yt.status(yt.eigene_video_ids(50))
+    t = [i for i, s in st.items() if s.get("publishAt") and abs((zeit(s["publishAt"]) - zeit(p["zeit"])).total_seconds()) < 90]
+    return t[0] if len(t) == 1 else None
+
+
 def yt_stoppen(yt, vid):
     v = yt_lesen(yt, vid)
     if not v:
@@ -88,8 +95,9 @@ def buffer_posts(b):
     for org in b.gql("query { account { organizations { id } } }")["account"]["organizations"]:
         for k in b.gql("query { channels(input: {organizationId: %s}) { id service } }" % json.dumps(org["id"]))["channels"]:
             if k["service"] in aus:
-                scharf = b.post_ids(org["id"], [k["id"]], ["scheduled", "needs_approval"])
-                aus[k["service"]] += [p for p in b.offene_posts(org["id"], [k["id"]]) if p["id"] in scharf]
+                d = b.gql("query { posts(first: 50, input: {organizationId: %s, filter: {status: [scheduled], channelIds: [%s]}}) { edges { node { id status dueAt text } } } }"
+                          % (json.dumps(org["id"]), json.dumps(k["id"])))["posts"]
+                aus[k["service"]] += [e["node"] for e in d["edges"] if e["node"]["status"] == "scheduled"]
     return aus
 
 
@@ -105,12 +113,13 @@ def stoppe(p, yt, b, posts):
     """Rückgabe (fertig, Text). Ein Fehler auf einer Plattform hält die anderen nicht auf und wird beim nächsten Lauf wiederholt."""
     aus, fertig, titel = [], True, [p["titel"]]
     try:
-        if p.get("yt"):
-            v = yt_lesen(yt, p["yt"])
+        vid = p.get("yt") or yt_suchen(yt, p)
+        if vid:
+            v = yt_lesen(yt, vid)
             titel.append(v["snippet"]["title"] if v else "")
-            aus.append("YouTube: " + yt_stoppen(yt, p["yt"]))
+            aus.append("YouTube: " + yt_stoppen(yt, vid))
         else:
-            aus.append("YouTube: keine Kennung im Plan, prüft Claude am PC")
+            aus.append("YouTube: nichts Geplantes gefunden, prüft Claude am PC")
     except Exception as e:  # noqa: BLE001
         fertig = False; aus.append("YouTube: hat nicht geklappt, neuer Versuch folgt"); print("YouTube-Fehler", type(e).__name__)
     for pf, name in (("tiktok", "TikTok"), ("instagram", "Instagram")):
@@ -134,7 +143,8 @@ def main():
         yt, posts, aus = lib.YouTube.aus_supabase(sb), buffer_posts(lib.Buffer()), []
         for p in plan:
             if p["stand"] in ("geplant", "teilweise") and zeit(p["zeit"]) > jetzt:
-                v = yt_lesen(yt, p["yt"]) if p.get("yt") else None
+                vid = p.get("yt") or yt_suchen(yt, p)
+                v = yt_lesen(yt, vid) if vid else None
                 t = [p["titel"], v["snippet"]["title"] if v else ""]
                 aus.append({"titel": p["titel"], "zeit": p["zeit"], "yt": v and v["status"].get("publishAt"),
                             **{k: [q["text"].split("\n")[0] + " @" + q["dueAt"] for q in passende(posts[k], t, zeit(p["zeit"]))] for k in posts}})
