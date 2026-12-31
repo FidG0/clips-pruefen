@@ -165,5 +165,49 @@ class Stopp(unittest.TestCase):
             self.assertTrue(fertig); self.assertIn("Claude nimmt sie am PC raus", text)
 
 
+class Kommentare(unittest.TestCase):
+    Z = "2027-03-10T11:00:00Z"
+
+    def test_listen(self):
+        import kommentare as k
+        c = lambda i, text, wer, eltern=None, eigen=False: {"id": i, "status": "unreplied", "text": text, "publishedAt": self.Z, "createdAt": self.Z, "publicUrl": "https://example.com/" + i, "isOwnEngagement": eigen, "parentId": eltern, "serviceType": "tiktok", "author": {"name": wer, "username": wer}, "postId": "p1", "isHidden": False, "isDeleted": False}
+        l = k.buffer_liste([c("a", "Super", "Testperson"), c("b", "Danke", "wir", "a", True), c("c", "Und?", "Zweite")], {"p1": {"meta": {"titel": "Testfolge Kran!\nText"}}}, [{"id": "AAAAAAAAAA1", "titel": "Testfolge Kran"}])
+        self.assertEqual([(x["k"], x["folge"], x["beantwortet"], len(x["antworten"])) for x in l], [("bu:a", "AAAAAAAAAA1", True, 1), ("bu:c", "AAAAAAAAAA1", False, 0)])
+        s = lambda wer, text: {"authorDisplayName": wer, "authorChannelId": {"value": wer}, "textDisplay": text, "publishedAt": self.Z}
+        fa = lambda i, wer, *ant: {"snippet": {"videoId": "v", "topLevelComment": {"id": i, "snippet": s(wer, "Hallo")}}, "replies": {"comments": [{"snippet": {**s(w, "x"), "publishedAt": f"2027-03-1{n}T11:00:00Z"}} for n, w in enumerate(ant)]}}
+        y = k.yt_liste({"items": [fa("x", "Test", k.KANAL), fa("y", k.KANAL), fa("z", "Test", k.KANAL, "Test"), fa("w", k.KANAL, "Test")]})
+        self.assertEqual([(x["k"], x["beantwortet"]) for x in y], [("yt:x", True), ("yt:z", False), ("yt:w", False)])    # wer nachfragt, ist wieder offen
+
+    def test_antwort_geht_hoechstens_einmal_raus(self):
+        import kommentare as k
+        liste = [{"k": "bu:a", "pf": "tiktok", "beantwortet": False}, {"k": "yt:x", "pf": "youtube", "beantwortet": False}]
+        z = lambda i, ziel, text="Danke dir!", von="marvin", wann=None: {"id": i, "von": von, "erstellt": wann or JETZT.isoformat(), "text": f"Kommentar-Antwort aus dem Studio [{ziel}]: {text}"}
+        raus, stand = [], {}
+
+        class Sender:
+            fehler = None
+
+            def antworten(self, nr, text):
+                raus.append((nr, text))
+                if self.fehler:
+                    raise self.fehler
+                return "unterwegs", "e1"
+
+            def nachsehen(self, eid):
+                return "ok"
+        s = Sender()
+        lauf = lambda zeilen, sender: k.senden(k.offene_antworten(zeilen, stand, liste, "marvin"), stand, lambda: None, sender, JETZT)
+        zeilen = [z(1, "bu:a"), z(2, "bu:a", von="fremd"), z(7, "bu:a"), z(8, "bu:a", "Alt", wann=self.Z.replace("2027", "2020")), z(3, "bu:fremd"), z(4, "bu:a", "x" * 151), z(5, "yt:x")]
+        lauf(zeilen, {"bu": s}); lauf(zeilen, {"bu": s})
+        self.assertEqual(raus, [("a", "Danke dir!")])
+        self.assertEqual({i: v["status"] for i, v in stand.items()}, {"1": "unterwegs", "7": "fehler", "8": "fehler", "3": "fehler", "4": "fehler"})      # 5 wartet auf den YouTube-Zugang
+        k.nachsehen(stand, s, JETZT); self.assertEqual(stand["1"]["status"], "ok")
+        self.assertEqual(k.offene_antworten(zeilen, {}, liste, None), [])                                          # ohne hinterlegtes Konto geht nichts raus
+        s.fehler = TimeoutError(); lauf(zeilen, {"yt": s}); lauf(zeilen, {"yt": s})
+        self.assertEqual((stand["5"]["status"], len(raus)), ("unklar", 2))
+        s.fehler = k.Abgelehnt("Limit"); lauf([z(6, "bu:a", "Neu")], {"bu": s})
+        self.assertEqual(stand["6"]["status"], "fehler")
+
+
 if __name__ == "__main__":
     unittest.main()

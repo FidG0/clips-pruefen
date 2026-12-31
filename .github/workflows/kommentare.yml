@@ -1,0 +1,27 @@
+name: Studio sofort (Antworten und Nein)
+# Startet Supabase bei jeder Kommentar-Antwort und jedem Nein aus der App (Trigger studio_sofort auf haus_auftraege).
+# Dieselben Schritte laufen alle 30 Minuten in haus-cloud.yml. Gleiche Gruppe, damit nie zwei Läufe zugleich senden.
+# Repo ist öffentlich: nur Zahlen ins Log, nie Inhalte.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sofort:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: studio-antworten
+      cancel-in-progress: false
+    env:
+      SUPABASE_SECRET: ${{ secrets.SUPABASE_SECRET }}
+      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Geplante Folgen mit Nein zurückhalten
+        working-directory: automation
+        run: python3 stopp.py
+      - name: Kommentare holen und Antworten abschicken
+        if: always()
+        working-directory: automation
+        run: python3 kommentare.py
