@@ -76,6 +76,9 @@ section{margin-top:30px}
 .frage{background:var(--gelb);color:var(--gelb-ink);border-radius:var(--rund);display:grid;grid-template-columns:104px 1fr;gap:14px;padding:12px;align-items:center}
 .frage .bild{border-radius:11px}.frage+.frage{margin-top:12px}.frage.ohne{grid-template-columns:1fr;padding:16px}
 .wahl{display:grid;gap:10px;margin-top:18px}.wahl .knopf{width:100%;min-height:54px}.bilder{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}.bilder img{width:100%;border-radius:14px}.bilder figure{margin:0}.bilder.eins{grid-template-columns:1fr}.antwort{padding:13px 16px}.antwort+.antwort{border-top:1px solid var(--linie)}
+.komm{padding:15px 16px}.komm+.komm{border-top:1px solid var(--linie)}.komm .kz{display:flex;align-items:center;gap:11px}.komm .logo{width:36px;height:36px;border-radius:11px;flex:none}
+.ktext{margin:9px 0 5px;font-size:17px;white-space:pre-line;overflow-wrap:anywhere}.ktext.kurz{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.kant{margin:10px 0 0 14px;padding:9px 13px;background:var(--feld2);border-radius:12px;overflow-wrap:anywhere}.offen{background:var(--gelb);color:var(--gelb-ink);border-radius:9px;padding:3px 9px;font-size:13px;font-weight:700}
 .knopf{min-height:46px;border-radius:12px;padding:0 15px;font-weight:700;background:var(--feld2);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;color:var(--ink)}
 .knopf.haupt{background:var(--gelb);color:var(--gelb-ink)}
 .frage .knopf{padding:8px 13px;line-height:1.2;background:var(--gelb-ink);color:var(--gelb)}
@@ -196,7 +199,7 @@ const isoF = new Intl.DateTimeFormat("sv-SE", { timeZone: TZ }), iso = t => isoF
 const jetzt = () => VORSCHAU?.jetzt ? Date.parse(VORSCHAU.jetzt) : Date.now();
 const tagName = t => { const d = iso(t), h = jetzt(); return d === iso(h) ? "Heute" : d === iso(h + T) ? "Morgen" : d === iso(h - T) ? "Gestern" : `${wtagL(t)}, ${tmL(t)}`; };
 const tagKlein = t => tagName(t).replace(/^(Heute|Morgen|Gestern)$/, w => w.toLowerCase());
-const vor = t => { const m = Math.max(0, Math.round((jetzt() - new Date(t)) / 6e4)); return m < 2 ? "gerade eben" : m < 60 ? `vor ${m} Minuten` : m < 36 * 60 ? `vor ${Math.round(m / 60)} Stunden` : `vor ${Math.round(m / 1440)} Tagen`; };
+const vor = t => { const m = Math.max(0, Math.round((jetzt() - new Date(t)) / 6e4)); return m < 2 ? "gerade eben" : m < 60 ? `vor ${m} Minuten` : m < 90 ? "vor einer Stunde" : m < 36 * 60 ? `vor ${Math.round(m / 60)} Stunden` : `vor ${Math.round(m / 1440)} Tagen`; };
 const median = a => { a = a.filter(x => x != null).sort((x, y) => x - y); const n = a.length; return n ? (a[(n - 1) >> 1] + a[n >> 1]) / 2 : null; };
 const summe = a => a.reduce((s, x) => s + (x || 0), 0);
 const merk = { lies(k) { try { return JSON.parse(localStorage.getItem("studio-" + k)); } catch { return null; } }, setz(k, v) { try { localStorage.setItem("studio-" + k, JSON.stringify(v)); } catch {} }, weg(k) { try { localStorage.removeItem("studio-" + k); } catch {} } };
@@ -224,10 +227,17 @@ const kritik = p => auftraege.some(a => a.text.startsWith("Wunsch") && a.text.in
 const wartend = () => D.plan.filter(p => p.stand === "wartet" && !urteil(p));
 // Fragen aller Threads: je Frage eine Zeile info.studio_frage_*, die Antwort gilt nur für die gesehene Fassung
 let FRAGEN = [], FM = {}, pcZeit = 0, STOPP = {};
+// Kommentare: K = Liste aus der Cloud, KA = Marvins abgeschickte Antworten, KS = was daraus wurde
+let K = VORSCHAU?.kommentare || null, KA = [], KS = {};
+const KF = { zeige: "offen", pf: "alle" }, KG = { tiktok: 150, instagram: 1000, youtube: 1500 };
+const meineAntworten = k => KA.filter(a => a.text.startsWith(`Kommentar-Antwort aus dem Studio [${k.k}]: `)).sort((a, b) => a.id - b.id).map(a => ({ text: a.text.slice(a.text.indexOf("]: ") + 3), zeit: a.erstellt, ...(KS[a.id] ? { status: KS[a.id].status, info: KS[a.id].text } : { status: "warten", info: "Geht gleich raus, spätestens in 30 Minuten" }) }));
+const istOffen = k => !k.beantwortet && !meineAntworten(k).some(a => ["ok", "unterwegs", "warten"].includes(a.status) && Date.parse(a.zeit) > Date.parse(k.letzte));
+const kFehler = k => K?.fehler?.[k.k.slice(0, 2)];
 const pcAn = () => Date.now() - pcZeit < 4 * 6e4;
 const antwortZu = q => auftraege.filter(a => a.text.startsWith(`Antwort aus dem Studio [${q.id}:${q.ver}#`)).sort((a, b) => b.id - a.id)[0];
 const antwortText = a => a.text.replace(/^[^\]]*\]: /, "").replace(/ \(Frage: [\s\S]*$/, "");
 const offeneFragen = () => FRAGEN.filter(q => q.status === "offen" && !antwortZu(q));
+const sicher = u => /^https:\/\//.test(u || "") ? u : "";
 const ausgeblieben = () => D.plan.filter(p => p.stand === "ausgeblieben");
 
 // ------------------------------------------------------------------ Bausteine
@@ -315,13 +325,48 @@ function start() {
   const v = D.verlauf, w1 = v.length > 1 ? DREI.map(p => zuwachs(p, "aufrufe")).filter(Boolean) : [], aus = ausgeblieben();
   return hero() + `<div class="lage"><div><b class="zahl">${w1.length ? "+" + z(summe(w1.map(x => x.d))) : "folgt"}</b><span>${w1.length ? `Aufrufe ${w1[0].tag}` : "Zuwachs, braucht zwei ganze Tage"}</span></div><div><b class="zahl">${nochFertig.length}</b><span>Folgen fertig auf Vorrat</span></div><div><b class="zahl">${luecke ? `${wtag(luecke.zeit)}, ${tm(luecke.zeit)}` : "keine"}</b><span>erste Lücke im Plan</span></div></div>` + standzeile() +
     (aus.length ? `<section class="feld pad" style="margin:0 0 16px;box-shadow:inset 0 0 0 2px var(--warn)"><h2>${aus.length === 1 ? "Eine Folge ist" : `${aus.length} Folgen sind`} nicht erschienen</h2><p class="klein" style="margin-top:6px">${aus.map(p => `${esc(p.titel)} (${tagKlein(p.zeit)}, ${uhr(p.zeit)})`).join("<br>")}</p></section>` : "") +
-    (w.length || offeneFragen().length ? `<section style="margin-top:8px"><div class="kopfz"><h2>Wartet auf dich</h2><span class="klein leise">${pcAn() ? "PC an, Claude hört mit" : "PC aus, Antworten werden gespeichert"}</span></div>${offeneFragen().map(frageKarte).join("")}${w.map(frage).join("")}</section>` : "") + antworten() +
+    (w.length || offeneFragen().length ? `<section style="margin-top:8px"><div class="kopfz"><h2>Wartet auf dich</h2><span class="klein leise">${pcAn() ? "PC an, Claude hört mit" : "PC aus, Antworten werden gespeichert"}</span></div>${offeneFragen().map(frageKarte).join("")}${w.map(frage).join("")}</section>` : "") + kommentareStart() + antworten() +
     `<div class="zwei"><section><div class="kopfz"><h2>Deine Kanäle</h2></div><div class="feld">${konten()}</div></section>
     ${fu.length ? `<section><div class="kopfz"><h2>Was auffällt</h2><button data-geh="analyse">Analyse</button></div><div class="feld">${fu.map(([a, t, id]) => `<div class="fund"${id ? ` data-folge="${esc(id)}" style="cursor:pointer"` : ""}><b class="zahl">${a}</b><p class="klein">${t}</p></div>`).join("")}</div></section>` : ""}</div>` +
     `<section><div class="kopfz"><h2>Kommt als Nächstes</h2><button data-geh="kalender">Kalender</button></div><div class="streifen">${next.map(t => `<button ${oeffner(t)}>${bild(t.yt, t.titel, `<span class="marke2">${iso(t.zeit) === iso(jetzt()) ? "" : wtag(t.zeit) + " "}${uhr(t.zeit)}</span>`)}<span class="untertitel">${esc(t.titel)}</span></button>`).join("") || '<p class="leise">Gerade ist nichts eingeplant.</p>'}</div></section>` +
     `<section><div class="kopfz"><h2>Zuletzt online</h2><button data-geh="folgen">Alle ${D.folgen.length}</button></div>${legende()}<div class="feld">${D.folgen.slice(0, 6).map(buchung).join("")}</div></section>` +
     (VORSCHAU ? "" : `<section class="reihe"><a class="knopf" href="index.html">Clips-App</a><a class="knopf" href="haus.html">Agenten-Haus</a><button class="knopf" data-tu="raus">Abmelden</button></section>`);
 }
+// ------------------------------------------------------------------ Kommentare
+const kTitel = k => D.folgen.find(f => f.id === k.folge)?.titel || k.titel || "Folge nicht zugeordnet";
+function kommentar(k, kurz) {
+  const eig = meineAntworten(k), fremd = k.antworten.filter(a => !(a.eigen && eig.some(e => e.text === a.text))), url = sicher(k.url) || PF[k.pf].konto, sperre = kFehler(k);
+  const zeile = (wer, t, zusatz) => `<div class="kant"><p class="klein" style="font-weight:700">${esc(wer)}</p><p>${esc(t)}</p>${zusatz || ""}</div>`;
+  return `<article class="komm"><div class="kz">${logo(k.pf)}<div style="flex:1"><h3>${esc(k.autor)}</h3><p class="klein leise">${vor(k.zeit)} auf ${PF[k.pf].name}</p></div>${istOffen(k) ? '<span class="offen">offen</span>' : ""}</div>
+    ${k.zu ? `<p class="klein leise" style="margin-top:8px">Antwort auf: ${esc(k.zu)}</p>` : ""}<p class="ktext${kurz ? " kurz" : ""}">${esc(k.text)}</p><p class="klein leise">Unter „${esc(kTitel(k))}“</p>
+    ${kurz ? "" : fremd.map(a => zeile(a.eigen ? "Krumm gebaut" : a.autor, a.text)).join("")}${(kurz ? eig.slice(-1) : eig).map(a => zeile("Deine Antwort", a.text, `<p class="klein" style="color:var(--${a.status === "ok" ? "gut" : ["fehler", "unklar"].includes(a.status) ? "warn" : "leise"})">${esc(a.info)}</p>`)).join("")}
+    <div class="reihe" style="margin-top:12px">${sperre ? "" : `<button class="knopf haupt" data-antworte="${esc(k.k)}">Antworten</button>`}<a class="knopf" href="${esc(url)}" target="_blank" rel="noopener">${sicher(k.url) ? "Zum Kommentar" : "Zum Kanal"}</a></div></article>`;
+}
+function kommentareStart() {
+  if (!K) return "";
+  const offen = K.liste.filter(istOffen), l = (offen.length ? offen : K.liste).slice(0, 3);
+  return `<section><div class="kopfz"><h2>${offen.length ? `Kommentare, ${offen.length} offen` : "Kommentare"}</h2><button data-geh="kommentare">Alle ansehen</button></div><div class="feld">${l.length ? l.map(k => kommentar(k, true)).join("") : `<p class="pad leise">${Object.keys(K.fehler || {}).length ? "Noch nicht alles verbunden, tippe auf „Alle ansehen“." : "Noch keine Kommentare."}</p>`}</div></section>`;
+}
+function anderswo() {                                             // Folgen, bei denen die Plattform mehr Kommentare zählt, als hier stehen
+  const l = []; for (const f of D.folgen) for (const p of DREI) { const w = f.pf[p], hier = K.liste.filter(k => k.pf === p && k.folge === f.id).reduce((s, k) => s + 1 + (p === "youtube" ? k.antworten.length : 0), 0); if (w?.id && w.kommentare > hier) l.push([f, p, w.kommentare - hier]); }
+  return l.slice(0, 12);
+}
+function kommentare() {
+  const kopfZ = kopf("Kommentare", K ? `Stand: ${vor(K.stand)}` : "") + `<button class="knopf" data-geh="start" style="margin-bottom:14px">Zurück zum Start</button>`; if (!K) return kopfZ + '<p class="leise">Der erste Abruf läuft in den nächsten 30 Minuten von selbst.</p>';
+  const l = K.liste.filter(k => (KF.zeige === "alle" || istOffen(k)) && (KF.pf === "alle" || k.pf === KF.pf)), chip = (f, w, t) => `<button class="chip" data-kf="${f}" data-w="${w}" aria-pressed="${KF[f] === w}">${t}</button>`, an = anderswo();
+  return kopfZ + `<div class="chips">${chip("zeige", "offen", `Offen (${K.liste.filter(istOffen).length})`)}${chip("zeige", "alle", `Alle (${K.liste.length})`)}</div><div class="chips">${chip("pf", "alle", "Überall")}${DREI.map(p => chip("pf", p, PF[p].name)).join("")}</div>
+    ${[["yt", "YouTube"], ["bu", "Instagram und TikTok"]].filter(([k]) => K.fehler?.[k]).map(([k, n]) => `<p class="hinweis">${n}: ${esc(K.fehler[k])}.</p>`).join("")}
+    <div class="feld" style="margin-top:14px">${l.length ? l.map(k => kommentar(k)).join("") : `<p class="pad leise">${Object.keys(K.fehler || {}).length ? "Hier erscheinen die Kommentare, sobald alles verbunden ist." : KF.zeige === "offen" ? "Nichts offen." : "Hier ist noch nichts."}</p>`}</div>
+    ${an.length ? `<section><h2>Direkt auf der Plattform lesen</h2><p class="klein leise" style="margin:6px 0 12px">Diese Kommentare zählt die Plattform, sie stehen aber nicht in dieser Liste.</p><div class="feld">${an.map(([f, p, n]) => `<a class="konto" href="${PF[p].folge(encodeURIComponent(f.pf[p].id))}" target="_blank" rel="noopener">${logo(p)}<span><span style="font-weight:650">${esc(f.titel)}</span><span class="klein leise" style="display:block">${PF[p].name}</span></span><span class="rechts"><span class="zahl">${z(n)}</span></span></a>`).join("")}</div></section>` : ""}
+    <section><h2>Zu deinen Kanälen</h2><p class="klein leise" style="margin:6px 0 12px">Facebook und Snapchat lassen sich hier noch nicht lesen.</p><div class="reihe">${Object.values(PF).map(p => `<a class="knopf" href="${p.konto}" target="_blank" rel="noopener">${p.name}</a>`).join("")}</div></section>`;
+}
+function antwortBlatt(id) {
+  const k = K?.liste.find(x => x.k === id); if (!k) return toast("Der Kommentar ist nicht mehr in der Liste.");
+  kasten(`<div class="oben"><h3>Antworten auf ${PF[k.pf].name}</h3><button class="knopf" data-tu="zu">Schließen</button></div><div style="padding:4px 16px 40px;max-width:640px;margin:auto"><h2>${esc(k.autor)}</h2><p style="margin-top:8px;white-space:pre-line;overflow-wrap:anywhere">${esc(k.text)}</p><p class="klein leise" style="margin-top:6px">Unter „${esc(kTitel(k))}“</p>
+    <form id="kantwort" data-k="${esc(k.k)}"><label for="ktextf" style="display:block;margin-top:18px">Deine Antwort</label><textarea id="ktextf" maxlength="${KG[k.pf]}" required style="margin:8px 0 10px"></textarea><button class="knopf haupt" style="width:100%">Öffentlich antworten</button><p class="klein leise" style="margin-top:8px">Erscheint für alle sichtbar unter dem Namen Krumm gebaut. Höchstens ${KG[k.pf]} Zeichen.</p></form></div>`);
+  $("#ktextf").focus();
+}
+
 function standzeile() {
   const alt = jetzt() - Date.parse(D.stand) > 3 * H, f = Object.keys(D.fehler || {});
   return `<div id="standzeile"><span>${offline ? "Kein Netz. " : ""}Stand: ${tagName(D.stand)}, ${uhr(D.stand)}${VORSCHAU ? " (Vorschau, aktualisiert sich nicht)" : alt ? `, ${vor(D.stand)}` : ""}${f.length ? `. Nicht frisch: ${f.map(k => esc(PF[k]?.name || "Kalender")).join(", ")}` : ""}</span>${VORSCHAU ? "" : `<button class="rund ${laedt ? "dreht" : ""}" data-tu="neu" aria-label="Neu laden">${icon("i-neu", 22)}</button>`}</div>`;
@@ -465,19 +510,19 @@ $("#blatt").addEventListener("close", () => { $("#blatt").innerHTML = ""; try { 
 addEventListener("popstate", e => { if ($("#blatt").open) return $("#blatt").close(); const a = e.state?.a || "start"; if (a !== ansicht) { ansicht = a; zeichne(true); } });
 
 // ------------------------------------------------------------------ Wünsche und Freigaben: landen im Eingang, veröffentlichen selbst nie etwas
-async function schicken(text) {
+async function schicken(text, sagen) {
   if (VORSCHAU) { toast("Das ist die Vorschau, hier geht noch nichts raus. Schreib es mir einfach in den Chat."); return false; }
   const { data, error } = await sb.from("haus_auftraege").insert({ art: "inbox", text }).select("id,text,erstellt,erledigt");
   if (error) { toast(navigator.onLine ? "Das hat nicht geklappt: " + error.message : "Kein Netz, es wurde nichts verschickt."); return false; }
-  auftraege.push(...(data || [])); toast(pcAn() ? "Angekommen. Dein PC ist an, Claude bekommt es gleich." : "Gespeichert. Dein PC ist gerade aus, Claude macht weiter, sobald er läuft."); return true;
+  (sagen ? KA : auftraege).push(...(data || [])); toast(sagen || (pcAn() ? "Angekommen. Dein PC ist an, Claude bekommt es gleich." : "Gespeichert. Dein PC ist gerade aus, Claude macht weiter, sobald er läuft.")); return true;
 }
 
 // ------------------------------------------------------------------ Zeichnen und Bedienen
-const ANSICHT = { start: ["Start", start], folgen: ["Folgen", folgen], kalender: ["Kalender", kalender], analyse: ["Analyse", analyse], geld: ["Geld", geld] };
+const ANSICHT = { start: ["Start", start], folgen: ["Folgen", folgen], kalender: ["Kalender", kalender], analyse: ["Analyse", analyse], geld: ["Geld", geld], kommentare: ["", kommentare] };
 function zeichne(oben) {
   if (!D) return;
   $("#app").innerHTML = ANSICHT[ansicht][1](); $("#app").hidden = $("#nav").hidden = false; $("#login").hidden = true;
-  $("#nav").innerHTML = Object.entries(ANSICHT).map(([k, [t]]) => `<button data-geh="${k}"${k === ansicht ? ' aria-current="page"' : ""}>${icon("n-" + k)}${t}</button>`).join("");
+  $("#nav").innerHTML = Object.entries(ANSICHT).filter(([, [t]]) => t).map(([k, [t]]) => `<button data-geh="${k}"${k === (ansicht === "kommentare" ? "start" : ansicht) ? ' aria-current="page"' : ""}>${icon("n-" + k)}${t}</button>`).join("");
   diagramme();
   if (oben) { scrollTo(0, 0); if (ansicht === "kalender") springe(iso(jetzt()), "auto"); }
 }
@@ -488,10 +533,12 @@ document.addEventListener("load", e => { if (e.target.tagName === "IMG" && e.tar
 document.addEventListener("error", e => { if (e.target.tagName === "IMG" || e.target.tagName === "image") e.target.remove(); }, true);
 document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".fenster")) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); } });
 document.addEventListener("click", async e => {
-  const b = e.target.closest("[data-geh],[data-tu],[data-f],[data-tag],[data-folge],[data-plan],[data-frage]"); if (!b || e.target.closest("a")) return;
+  const b = e.target.closest("[data-geh],[data-tu],[data-f],[data-tag],[data-folge],[data-plan],[data-frage],[data-kf],[data-antworte]"); if (!b || e.target.closest("a")) return;
   const d = b.dataset;
   if (d.geh) geh(d.geh);
   else if (d.f) { F[d.f] = d.w; const y = scrollY; zeichne(); scrollTo(0, y); }
+  else if (d.kf) { KF[d.kf] = d.w; const y = scrollY; zeichne(); scrollTo(0, y); }
+  else if (d.antworte) antwortBlatt(d.antworte);
   else if (d.tag) springe(d.tag);
   else if (d.tu === "zu") zu();
   else if (d.tu === "neu") laden();
@@ -514,6 +561,10 @@ function eintragen(p) {
 document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target;
   if (f.id === "wunsch") { const t = f.querySelector("textarea"); if (t.value.trim().length < 3) return t.focus(); if (await schicken(`Wunsch aus dem Studio zu „${f.dataset.titel}“: ${t.value.trim()}`)) t.value = ""; }
+  if (f.id === "kantwort") {
+    const t = f.querySelector("textarea").value.trim(), b = f.querySelector("button"); if (!t || b.disabled) return; b.disabled = true;      // ein Tipp, eine Antwort
+    if (await schicken(`Kommentar-Antwort aus dem Studio [${f.dataset.k}]: ${t}`, "Deine Antwort ist unterwegs.")) { zu(); zeichne(); } else b.disabled = false;
+  }
   if (f.id === "antwort") {
     const w = e.submitter?.dataset.wahl ?? "frei", t = $("#atext").value.trim(), q = FRAGEN.find(x => x.id === f.dataset.id);
     if (!q || q.ver !== f.dataset.ver) { zu(); return toast("Die Frage hat sich gerade geändert. Bitte noch einmal ansehen."); }
@@ -543,14 +594,15 @@ async function medienLaden() {                                   // Titelbilder 
   MED = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, { b: u[x.b], v: u[x.v], f: x.f }])); medienBis = Date.now() + 5 * H;
 }
 async function live() {                                          // Fragen, Antworten und PC-Herzschlag, alle 10 Sekunden solange die App offen ist
-  const [f, a, p, s] = await Promise.all([sb.from("info").select("schluessel,wert").like("schluessel", "studio_frage_%"), sb.from("haus_auftraege").select("id,text,erstellt,erledigt").like("text", "%aus dem Studio%").order("id", { ascending: false }).limit(200), sb.from("haus_stand").select("stand").eq("teil", "puls").maybeSingle(), sb.from("info").select("wert").eq("schluessel", "studio_stopp").maybeSingle()]);
+  const [f, a, p, s, ka, ks] = await Promise.all([sb.from("info").select("schluessel,wert").like("schluessel", "studio_frage_%"), sb.from("haus_auftraege").select("id,text,erstellt,erledigt").like("text", "%aus dem Studio%").not("text", "like", "Kommentar-Antwort%").order("id", { ascending: false }).limit(200), sb.from("haus_stand").select("stand").eq("teil", "puls").maybeSingle(), sb.from("info").select("wert").eq("schluessel", "studio_stopp").maybeSingle(), sb.from("haus_auftraege").select("id,text,erstellt").like("text", "Kommentar-Antwort%").order("id", { ascending: false }).limit(200), sb.from("info").select("wert").eq("schluessel", "studio_kommentar_antworten").maybeSingle()]);
   if (f.error || a.error) return false;
-  const alt = JSON.stringify([FRAGEN, auftraege, pcAn(), STOPP]);
+  const alt = JSON.stringify([FRAGEN, auftraege, pcAn(), STOPP, KA, KS]);
   const neu = (f.data || []).map(x => x.wert).filter(q => q?.id && Array.isArray(q.medien) && Array.isArray(q.optionen)).sort((x, y) => Date.parse(y.gestellt) - Date.parse(x.gestellt));
   const fehlt = [...new Set(neu.filter(q => q.status === "offen").flatMap(q => q.medien.flatMap(m => [m.p, m.b])))].filter(x => !(FM[x]?.bis > Date.now()));
   if (fehlt.length) { const { data } = await sb.storage.from("vorschau").createSignedUrls(fehlt, 6 * 3600); for (const x of data || []) if (x.signedUrl) FM[x.path] = { u: x.signedUrl, bis: Date.now() + 5 * H }; }
+  if (!ka.error) KA = ka.data || []; if (ks.data?.wert) KS = ks.data.wert;
   if (s.data?.wert) STOPP = s.data.wert; FRAGEN = neu; auftraege = a.data || []; if (p.data?.stand) pcZeit = Date.parse(p.data.stand);
-  return alt !== JSON.stringify([FRAGEN, auftraege, pcAn(), STOPP]);
+  return alt !== JSON.stringify([FRAGEN, auftraege, pcAn(), STOPP, KA, KS]);
 }
 const ruhig = () => !$("#blatt").open && !document.activeElement?.matches("#app input, #app select");
 async function laden() {
@@ -561,7 +613,8 @@ async function laden() {
     if (!session) { if (!navigator.onLine && alt) { D = alt; offline = true; laedt = false; return zeichne(); } laedt = false; return anmeldenZeigen(); }
     merk.setz("konto", konto);
     if (!D && alt) { D = alt; zeichne(); }
-    const [i] = await Promise.all([sb.from("info").select("wert").eq("schluessel", "studio").maybeSingle(), live().catch(() => {})]);
+    const [i, ko] = await Promise.all([sb.from("info").select("wert").eq("schluessel", "studio").maybeSingle(), sb.from("info").select("wert").eq("schluessel", "studio_kommentare").maybeSingle(), live().catch(() => {})]);
+    if (ko.data?.wert) K = ko.data.wert;
     if (i.error) throw i.error;
     if (i.data?.wert) { D = i.data.wert; for (const p of D.plan) p.yt ||= p.titel; offline = false; merk.setz("stand-" + konto, D); }
     try { await medienLaden(); } catch {}

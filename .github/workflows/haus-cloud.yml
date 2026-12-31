@@ -28,6 +28,9 @@ jobs:
   stopp:                        # Marvins Nein aus der App: geplante Folge zurückhalten (umkehrbar), sein Ja dazu vom 31.12.2026
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    concurrency:
+      group: studio-antworten     # nie gleichzeitig mit kommentare.yml senden
+      cancel-in-progress: false
     env:
       SUPABASE_SECRET: ${{ secrets.SUPABASE_SECRET }}
       BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
@@ -37,6 +40,10 @@ jobs:
         if: env.SUPABASE_SECRET != ''
         working-directory: automation
         run: python3 stopp.py
+      - name: Kommentare holen und Antworten abschicken
+        if: always() && env.SUPABASE_SECRET != ''
+        working-directory: automation
+        run: python3 kommentare.py
   studio:                       # eigener Job: ein Fehler hier hält das Haus nicht an
     runs-on: ubuntu-latest
     timeout-minutes: 5
