@@ -333,12 +333,13 @@ function start() {
     (VORSCHAU ? "" : `<section class="reihe"><a class="knopf" href="index.html">Clips-App</a><a class="knopf" href="haus.html">Agenten-Haus</a><button class="knopf" data-tu="raus">Abmelden</button></section>`);
 }
 // ------------------------------------------------------------------ Kommentare
-const kTitel = k => D.folgen.find(f => f.id === k.folge)?.titel || k.titel || "Folge nicht zugeordnet";
+const kTitel = k => D.folgen.find(f => f.id === k.folge)?.titel || k.titel || "";
+const kUnter = k => kTitel(k) ? `<p class="klein leise">Unter „${esc(kTitel(k))}“</p>` : "";
 function kommentar(k, kurz) {
   const eig = meineAntworten(k), fremd = k.antworten.filter(a => !(a.eigen && eig.some(e => e.text === a.text))), url = sicher(k.url) || PF[k.pf].konto, sperre = kFehler(k);
   const zeile = (wer, t, zusatz) => `<div class="kant"><p class="klein" style="font-weight:700">${esc(wer)}</p><p>${esc(t)}</p>${zusatz || ""}</div>`;
   return `<article class="komm"><div class="kz">${logo(k.pf)}<div style="flex:1"><h3>${esc(k.autor)}</h3><p class="klein leise">${vor(k.zeit)} auf ${PF[k.pf].name}</p></div>${istOffen(k) ? '<span class="offen">offen</span>' : ""}</div>
-    ${k.zu ? `<p class="klein leise" style="margin-top:8px">Antwort auf: ${esc(k.zu)}</p>` : ""}<p class="ktext${kurz ? " kurz" : ""}">${esc(k.text)}</p><p class="klein leise">Unter „${esc(kTitel(k))}“</p>
+    ${k.zu ? `<p class="klein leise" style="margin-top:8px">Antwort auf: ${esc(k.zu)}</p>` : ""}<p class="ktext${kurz ? " kurz" : ""}">${esc(k.text)}</p>${kUnter(k)}
     ${kurz ? "" : fremd.map(a => zeile(a.eigen ? "Krumm gebaut" : a.autor, a.text)).join("")}${(kurz ? eig.slice(-1) : eig).map(a => zeile("Deine Antwort", a.text, `<p class="klein" style="color:var(--${a.status === "ok" ? "gut" : ["fehler", "unklar"].includes(a.status) ? "warn" : "leise"})">${esc(a.info)}</p>`)).join("")}
     <div class="reihe" style="margin-top:12px">${sperre ? "" : `<button class="knopf haupt" data-antworte="${esc(k.k)}">Antworten</button>`}<a class="knopf" href="${esc(url)}" target="_blank" rel="noopener">${sicher(k.url) ? "Zum Kommentar" : "Zum Kanal"}</a></div></article>`;
 }
@@ -348,7 +349,7 @@ function kommentareStart() {
   return `<section><div class="kopfz"><h2>${offen.length ? `Kommentare, ${offen.length} offen` : "Kommentare"}</h2><button data-geh="kommentare">Alle ansehen</button></div><div class="feld">${l.length ? l.map(k => kommentar(k, true)).join("") : `<p class="pad leise">${Object.keys(K.fehler || {}).length ? "Noch nicht alles verbunden, tippe auf „Alle ansehen“." : "Noch keine Kommentare."}</p>`}</div></section>`;
 }
 function anderswo() {                                             // Folgen, bei denen die Plattform mehr Kommentare zählt, als hier stehen
-  const l = []; for (const f of D.folgen) for (const p of DREI) { const w = f.pf[p], hier = K.liste.filter(k => k.pf === p && k.folge === f.id).reduce((s, k) => s + 1 + (p === "youtube" ? k.antworten.length : 0), 0); if (w?.id && w.kommentare > hier) l.push([f, p, w.kommentare - hier]); }
+  const l = []; for (const f of D.folgen) for (const p of DREI) { const w = f.pf[p], hier = K.liste.filter(k => k.pf === p && k.folge === f.id).reduce((s, k) => s + 1 + k.antworten.length, K.eigene?.[`${p}:${f.id}`] || 0); if (w?.id && w.kommentare > hier) l.push([f, p, w.kommentare - hier]); }
   return l.slice(0, 12);
 }
 function kommentare() {
@@ -362,7 +363,7 @@ function kommentare() {
 }
 function antwortBlatt(id) {
   const k = K?.liste.find(x => x.k === id); if (!k) return toast("Der Kommentar ist nicht mehr in der Liste.");
-  kasten(`<div class="oben"><h3>Antworten auf ${PF[k.pf].name}</h3><button class="knopf" data-tu="zu">Schließen</button></div><div style="padding:4px 16px 40px;max-width:640px;margin:auto"><h2>${esc(k.autor)}</h2><p style="margin-top:8px;white-space:pre-line;overflow-wrap:anywhere">${esc(k.text)}</p><p class="klein leise" style="margin-top:6px">Unter „${esc(kTitel(k))}“</p>
+  kasten(`<div class="oben"><h3>Antworten auf ${PF[k.pf].name}</h3><button class="knopf" data-tu="zu">Schließen</button></div><div style="padding:4px 16px 40px;max-width:640px;margin:auto"><h2>${esc(k.autor)}</h2><p style="margin-top:8px;white-space:pre-line;overflow-wrap:anywhere">${esc(k.text)}</p>${kUnter(k)}
     <form id="kantwort" data-k="${esc(k.k)}"><label for="ktextf" style="display:block;margin-top:18px">Deine Antwort</label><textarea id="ktextf" maxlength="${KG[k.pf]}" required style="margin:8px 0 10px"></textarea><button class="knopf haupt" style="width:100%">Öffentlich antworten</button><p class="klein leise" style="margin-top:8px">Erscheint für alle sichtbar unter dem Namen Krumm gebaut. Höchstens ${KG[k.pf]} Zeichen.</p></form></div>`);
   $("#ktextf").focus();
 }

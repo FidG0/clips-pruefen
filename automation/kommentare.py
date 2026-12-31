@@ -18,6 +18,8 @@ from stopp import gleich
 
 UTC = dt.timezone.utc
 KANAL = "UCgC72J2JIM9bQZ9-H9olsWg"
+EIGENE_KANAELE = {KANAL, "UCXSx1KoXA389dlY7pwGzbZQ"}                  # Krumm gebaut und Marvins alter Kanal
+EIGENE_NAMEN = {"krummgebaut", "krummgebautofc", "clipwreckofc"}      # Buffer meldet direkt in der App getippte Antworten nicht als eigene
 MUSTER = re.compile(r"^Kommentar-Antwort aus dem Studio \[((?:yt|bu):[^\]\s]{1,200})\]: (.+)$", re.S)
 GRENZE = {"tiktok": 150, "instagram": 1000, "youtube": 1500}
 
@@ -27,8 +29,8 @@ def zeit(s):
 
 
 def yt_liste(antwort):
-    """Ein Eintrag je Gespräch. Offen ist es, solange zuletzt ein Zuschauer geschrieben hat. Eigene Kommentare nur, wenn jemand geantwortet hat."""
-    eigen = lambda s: (s.get("authorChannelId") or {}).get("value") == KANAL
+    """Ein Eintrag je Gespräch. Offen ist es, solange zuletzt ein Zuschauer geschrieben hat. nur_eigen: kein Zuschauer beteiligt, wird nur gezählt."""
+    eigen = lambda s: (s.get("authorChannelId") or {}).get("value") in EIGENE_KANAELE
     aus = []
     for t in antwort.get("items") or []:
         k, vid = t["snippet"]["topLevelComment"], t["snippet"].get("videoId")
@@ -36,29 +38,49 @@ def yt_liste(antwort):
         ant = sorted(({"autor": x["authorDisplayName"], "text": x.get("textOriginal") or x["textDisplay"], "zeit": x["publishedAt"], "eigen": eigen(x)}
                       for x in (r["snippet"] for r in (t.get("replies") or {}).get("comments") or [])), key=lambda a: a["zeit"])
         fremd = [a["zeit"] for a in ant if not a["eigen"]] + ([] if eigen(s) else [s["publishedAt"]])
-        if fremd:
-            aus.append({"k": "yt:" + k["id"], "pf": "youtube", "autor": s["authorDisplayName"], "text": s.get("textOriginal") or s["textDisplay"], "zeit": s["publishedAt"], "letzte": max(fremd),
-                        "url": f"https://www.youtube.com/watch?v={vid}&lc={k['id']}" if vid else "", "folge": vid, "titel": "", "beantwortet": bool(ant and ant[-1]["eigen"]), "antworten": ant})
+        aus.append({"nur_eigen": not fremd, "k": "yt:" + k["id"], "pf": "youtube", "autor": s["authorDisplayName"], "text": s.get("textOriginal") or s["textDisplay"], "zeit": s["publishedAt"], "letzte": max(fremd, default=s["publishedAt"]),
+                    "url": f"https://www.youtube.com/watch?v={vid}&lc={k['id']}" if vid else "", "folge": vid, "titel": "", "beantwortet": bool(ant and ant[-1]["eigen"]), "antworten": ant})
     return aus
+
+
+def folge_zu(n, posts, folgen):
+    """Folge zu einem Buffer-Kommentar: über die Beitragsnummer im Link, den Titel, sonst den Sendetermin. Rückgabe (Kennung, Titel)."""
+    pf, titel = n["serviceType"], ((posts.get(n.get("postId")) or {}).get("meta") or {}).get("titel", "").split("\n")[0]
+    for f in folgen:
+        nr = ((f.get("pf") or {}).get(pf) or {}).get("id")
+        if nr and f"/{nr}/" in (n.get("publicUrl") or "") + "/":
+            return f["id"], ""
+    beste = max(folgen, key=lambda f: gleich(f["titel"], titel), default=None) if titel else None
+    if beste and gleich(beste["titel"], titel) >= .8:
+        return beste["id"], ""
+    wann = n.get("postPublishedAt")
+    nah = [f for f in folgen if wann and abs((zeit(f["zeit"]) - zeit(wann)).total_seconds()) < 900] if not titel else []
+    return (nah[0]["id"], "") if len(nah) == 1 else (None, titel[:120])
 
 
 def buffer_liste(knoten, posts, folgen):
-    """posts = info.metriken (Buffer-Nummer -> Titel), folgen = info.studio.folgen"""
+    """posts = info.metriken (Buffer-Nummer -> Titel), folgen = info.studio.folgen. Eigene Antworten stehen bei dem Kommentar, dem sie gelten."""
     aus, nach = [], {n["id"]: n for n in knoten}
+    eigen = lambda n: bool(n.get("isOwnEngagement")) or n["author"]["username"].lower().lstrip("@") in EIGENE_NAMEN
+    wann, wurzel = lambda n: n.get("publishedAt") or n["createdAt"], lambda n: n.get("parentId") or n["id"]
+    knoten = [n for n in knoten if not (n.get("isDeleted") or n.get("isHidden")) and n["serviceType"] in ("instagram", "tiktok")]
+    meine, vergeben = [n for n in knoten if eigen(n)], set()
+
+    def gilt(m, n):                                                    # „@name …" gilt nur diesem Zuschauer, ohne Namen allen davor im Gespräch
+        an = re.match(r"\s*@([\w.]+)", m.get("text") or "")
+        return m.get("parentId") and wurzel(m) in (wurzel(n), n["id"]) and zeit(wann(m)) >= zeit(wann(n)) and (not an or an[1].lower().rstrip(".") == n["author"]["username"].lower().rstrip("."))
     for n in knoten:
-        if n.get("isOwnEngagement") or n.get("isDeleted") or n.get("isHidden") or n["serviceType"] not in ("instagram", "tiktok"):
+        if eigen(n):
             continue
-        kinder = [c for c in knoten if c.get("parentId") == n["id"]]
-        titel = ((posts.get(n.get("postId")) or {}).get("meta") or {}).get("titel", "").split("\n")[0]
-        beste = max(folgen, key=lambda f: gleich(f["titel"], titel), default=None) if titel else None
-        f = beste if beste and gleich(beste["titel"], titel) >= .8 else None
+        ant = sorted((m for m in meine if gilt(m, n)), key=wann)
+        vergeben |= {m["id"] for m in ant}
+        folge, titel = folge_zu(n, posts, folgen)
         eltern = nach.get(n.get("parentId"))
-        aus.append({"k": "bu:" + n["id"], "pf": n["serviceType"], "autor": n["author"].get("name") or n["author"]["username"], "text": n.get("text") or "(ohne Text)",
-                    "zeit": n.get("publishedAt") or n["createdAt"], "letzte": n.get("publishedAt") or n["createdAt"], "url": n.get("publicUrl") or "", "folge": f["id"] if f else None, "titel": "" if f else titel[:120],
-                    "zu": (eltern.get("text") or "")[:120] if eltern else "", "beantwortet": n["status"] in ("replied", "replying") or any(c.get("isOwnEngagement") for c in kinder),
-                    "antworten": [{"autor": c["author"].get("name") or c["author"]["username"], "text": c.get("text") or "", "zeit": c.get("publishedAt") or c["createdAt"], "eigen": True}
-                                  for c in kinder if c.get("isOwnEngagement")]})
-    return aus
+        aus.append({"nur_eigen": False, "k": "bu:" + n["id"], "pf": n["serviceType"], "autor": n["author"].get("name") or n["author"]["username"], "text": n.get("text") or "(Bild oder Sticker, ohne Text)",
+                    "zeit": wann(n), "letzte": wann(n), "url": n.get("publicUrl") or "", "folge": folge, "titel": titel, "zu": (eltern.get("text") or "")[:120] if eltern else "",
+                    "beantwortet": n["status"] in ("replied", "replying") or bool(ant),
+                    "antworten": [{"autor": "Krumm gebaut", "text": m.get("text") or "", "zeit": wann(m), "eigen": True} for m in ant]})
+    return aus + [{"nur_eigen": True, "k": "bu:" + m["id"], "pf": m["serviceType"], "folge": folge_zu(m, posts, folgen)[0]} for m in meine if m["id"] not in vergeben]
 
 
 class BufferK:
@@ -78,7 +100,7 @@ class BufferK:
             if kanaele:
                 d = self.b.gql("""query { engagementInboxByChannelIds(first: 50, input: {organizationId: %s, channelIds: %s, engagementType: comment,
                       sort: [{field: publishedAt, direction: desc}]}) { edges { node { id status text publishedAt createdAt publicUrl isOwnEngagement parentId serviceType
-                      author { name username } ... on Comment { postId isHidden isDeleted } } } } }""" % (json.dumps(org), json.dumps(kanaele)))
+                      author { name username } ... on Comment { postId postPublishedAt isHidden isDeleted } } } } }""" % (json.dumps(org), json.dumps(kanaele)))
                 aus += [e["node"] for e in d["engagementInboxByChannelIds"]["edges"]]
         return aus
 
@@ -200,15 +222,20 @@ def main():
     for z, *_ in offen:                                               # abhaken, damit der PC sie nicht als Auftrag liest und die Flutbremse (50 offene) frei bleibt
         if str(z["id"]) in stand:
             lib._anfrage(f"{sb.url}/rest/v1/haus_auftraege?id=eq.{int(z['id'])}", "PATCH", {"erledigt": jetzt.isoformat(), "ergebnis": stand[str(z["id"])]["text"][:200]}, {**sb.kopf, "Prefer": "return=minimal"})
-    liste = []
+    liste, eigene = [], {}
     nachts = 1 <= jetzt.astimezone(ZoneInfo("Europe/Berlin")).hour < 7 and not offen
     for art in ("bu", "yt"):
         bisher = [k for k in alt.get("liste") or [] if k["k"].startswith(art)]
         try:
             if art not in zugang or (art == "bu" and nachts):
-                liste += bisher; continue
+                liste += bisher; eigene.update({k: v for k, v in (alt.get("eigene") or {}).items() if k.startswith("youtube") == (art == "yt")}); continue
             roh = zugang[art].lesen()
-            liste += yt_liste(roh) if art == "yt" else buffer_liste(roh, sb.info_lesen("metriken", {}) or {}, (sb.info_lesen("studio", {}) or {}).get("folgen") or [])
+            neu = yt_liste(roh) if art == "yt" else buffer_liste(roh, sb.info_lesen("metriken", {}) or {}, (sb.info_lesen("studio", {}) or {}).get("folgen") or [])
+            for k in neu:
+                if not k.pop("nur_eigen"):
+                    liste.append(k)
+                else:                                                  # nur zählen, damit die App weiß, dass dort nichts Ungelesenes liegt
+                    eigene[f"{k['pf']}:{k['folge']}"] = eigene.get(f"{k['pf']}:{k['folge']}", 0) + 1 + len(k.get("antworten") or [])
         except Exception as e:  # noqa: BLE001
             liste += bisher
             fehler[art] = "Buffer-Schlüssel darf noch keine Kommentare lesen" if "INSUFFICIENT_SCOPE" in str(e) else "gerade nicht erreichbar"; print(art, "Lesen:", type(e).__name__)
@@ -216,7 +243,7 @@ def main():
     for k in liste:
         k["beantwortet"] = k["beantwortet"] or k["k"] in ok
     liste = sorted(liste, key=lambda k: zeit(k["letzte"]), reverse=True)[:100]
-    sb.info_schreiben("studio_kommentare", {"stand": jetzt.isoformat(), "fehler": fehler, "liste": liste})
+    sb.info_schreiben("studio_kommentare", {"stand": jetzt.isoformat(), "fehler": fehler, "liste": liste, "eigene": eigene})
     print("Kommentare:", len(liste), "Antworten bearbeitet:", len(offen), "Fehler:", sorted(fehler))
 
 

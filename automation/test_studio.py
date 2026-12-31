@@ -171,12 +171,22 @@ class Kommentare(unittest.TestCase):
     def test_listen(self):
         import kommentare as k
         c = lambda i, text, wer, eltern=None, eigen=False: {"id": i, "status": "unreplied", "text": text, "publishedAt": self.Z, "createdAt": self.Z, "publicUrl": "https://example.com/" + i, "isOwnEngagement": eigen, "parentId": eltern, "serviceType": "tiktok", "author": {"name": wer, "username": wer}, "postId": "p1", "isHidden": False, "isDeleted": False}
-        l = k.buffer_liste([c("a", "Super", "Testperson"), c("b", "Danke", "wir", "a", True), c("c", "Und?", "Zweite")], {"p1": {"meta": {"titel": "Testfolge Kran!\nText"}}}, [{"id": "AAAAAAAAAA1", "titel": "Testfolge Kran"}])
+        l = k.buffer_liste([c("a", "Super", "Testperson"), c("b", "Danke", "wir", "a", True), c("c", "Und?", "Zweite")], {"p1": {"meta": {"titel": "Testfolge Kran!\nText"}}}, [{"id": "AAAAAAAAAA1", "titel": "Testfolge Kran", "zeit": self.Z}])
         self.assertEqual([(x["k"], x["folge"], x["beantwortet"], len(x["antworten"])) for x in l], [("bu:a", "AAAAAAAAAA1", True, 1), ("bu:c", "AAAAAAAAAA1", False, 0)])
         s = lambda wer, text: {"authorDisplayName": wer, "authorChannelId": {"value": wer}, "textDisplay": text, "publishedAt": self.Z}
         fa = lambda i, wer, *ant: {"snippet": {"videoId": "v", "topLevelComment": {"id": i, "snippet": s(wer, "Hallo")}}, "replies": {"comments": [{"snippet": {**s(w, "x"), "publishedAt": f"2027-03-1{n}T11:00:00Z"}} for n, w in enumerate(ant)]}}
         y = k.yt_liste({"items": [fa("x", "Test", k.KANAL), fa("y", k.KANAL), fa("z", "Test", k.KANAL, "Test"), fa("w", k.KANAL, "Test")]})
-        self.assertEqual([(x["k"], x["beantwortet"]) for x in y], [("yt:x", True), ("yt:z", False), ("yt:w", False)])    # wer nachfragt, ist wieder offen
+        self.assertEqual([(x["k"], x["beantwortet"]) for x in y], [("yt:x", True), ("yt:y", False), ("yt:z", False), ("yt:w", False)])    # wer nachfragt, ist wieder offen
+
+        self.assertEqual([x["k"] for x in y if x["nur_eigen"]], ["yt:y"])
+
+    def test_direkt_getippte_eigene_antworten(self):
+        import kommentare as k
+        c = lambda i, wer, h, text="x", eltern=None: {"id": i, "status": "unreplied", "text": text, "publishedAt": f"2027-03-10T{h}:00:00Z", "publicUrl": "https://example.com/reel/ABC/c/" + i, "isOwnEngagement": False, "parentId": eltern, "serviceType": "instagram", "author": {"name": None, "username": wer}, "postId": "p", "postPublishedAt": "2027-03-10T08:00:04Z"}
+        l = k.buffer_liste([c("a", "eins", "10"), c("b", "zwei", "11", eltern="a"), c("c", "krummgebaut", "12", "@eins Danke", "a"), c("d", "drei", "10"), c("e", "krummgebaut", "11", "Danke", "d"), c("f", "drei", "12", "Und?", "d"), c("g", "krummgebaut", "13", "Eigener Hinweis")], {}, [{"id": "AAAAAAAAAA1", "titel": "Testfolge", "zeit": "2027-03-10T08:00:00Z", "pf": {}}])
+        self.assertEqual([(x["k"][-1], x["beantwortet"]) for x in l if not x["nur_eigen"]], [("a", True), ("b", False), ("d", True), ("f", False)])
+        self.assertEqual([x["k"][-1] for x in l if x["nur_eigen"]], ["g"])
+        self.assertEqual({x["folge"] for x in l}, {"AAAAAAAAAA1"})                                                # über den Sendetermin, die Zahlen kommen erst morgens
 
     def test_antwort_geht_hoechstens_einmal_raus(self):
         import kommentare as k
