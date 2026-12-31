@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Krumm Studio</title>
+<title>Schieflage</title>
 <!--KOPF-->
-<link rel="icon" href="icons/favicon.ico" sizes="any">
-<link rel="apple-touch-icon" href="icons/clipwreck-180.png">
+<link rel="icon" href="icons/studio-192.png">
+<link rel="apple-touch-icon" href="icons/studio-180.png">
 <link rel="manifest" href="studio.webmanifest">
 <!--/KOPF-->
 <meta name="theme-color" content="#121a2d">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
 <style>
-/* Krumm Studio (31.12.2026): alle Kanäle auf einen Blick. Zahlen kommen aus info.studio (automation/studio.py), nur mit Login. */
+/* Schieflage (31.12.2026): alle Kanäle auf einen Blick. Zahlen kommen aus info.studio (automation/studio.py), nur mit Login. */
 :root{color-scheme:dark;--grund:#121a2d;--feld:#1c2742;--feld2:#273454;--linie:#33426a;--ink:#f6f1e6;--leise:#aab6d3;
   --gelb:#ffcf3f;--gelb-ink:#1a1503;--yt:#e8573f;--tt:#00a888;--ig:#b668d8;--fb:#4f8df5;--sc:#e9d62c;--gut:#5fd38d;--warn:#ffb14a;--rund:18px}
 *{box-sizing:border-box;min-width:0}
@@ -145,7 +145,7 @@ dialog .innen{padding:0 16px 40px;max-width:900px;margin:0 auto}
 <body>
 <form id="login" hidden>
   <svg viewBox="0 0 120 120" width="96" height="96" aria-hidden="true"><use href="#haus"/></svg>
-  <h1>Krumm Studio</h1>
+  <h1>Schieflage</h1>
   <p class="leise">Dieselbe Anmeldung wie in der Clips-App.</p>
   <label>E-Mail<input id="mail" type="email" autocomplete="username" required></label>
   <label>Passwort<input id="pw" type="password" autocomplete="current-password" required></label>
@@ -218,14 +218,15 @@ const termine = () => {                                           // Vergangenes
 };
 const heute = () => termine().filter(t => iso(t.zeit) === iso(jetzt()));
 const fassung = p => mediaVon(p.yt)?.f || "";
-const freigegeben = p => auftraege.some(a => a.text.startsWith("Freigabe") && a.text.includes(`„${p.titel}“`) && a.text.includes(`[${fassung(p)}]`));
+const urteil = p => auftraege.filter(a => /^(Freigabe|Ablehnung) aus dem Studio/.test(a.text) && a.text.includes(`„${p.titel}“`) && a.text.includes(`[${fassung(p)}]`)).sort((a, b) => b.id - a.id)[0]?.text.split(" ")[0];   // das neueste zählt
 const kritik = p => auftraege.some(a => a.text.startsWith("Wunsch") && a.text.includes(`„${p.titel}“`));
-const wartend = () => D.plan.filter(p => p.stand === "wartet" && !freigegeben(p));
+const wartend = () => D.plan.filter(p => p.stand === "wartet" && !urteil(p));
 const ausgeblieben = () => D.plan.filter(p => p.stand === "ausgeblieben");
 
 // ------------------------------------------------------------------ Bausteine
 const bild = (id, titel, innen = "") => { const u = bildUrl(id); return `<span class="bild">${u ? `<span class="leer">${esc(titel)}</span><img src="${esc(u)}" alt="" loading="lazy" style="position:absolute;inset:0">` : `<span class="leer">${esc(titel)}</span>`}${innen}</span>`; };
-const STAND = { online: ["Online", "gut", "M3 8.500l3.200 3.200L13 5"], geplant: ["Überall eingeplant", "ink", "M8 4.500V8l2.500 2"], teilweise: ["Teils eingeplant, Rest folgt", "warn", "M8 4v5M8 11.500v.1"], wartet: ["Wartet auf dein Ja", "gelb", "M8 4v5M8 11.500v.1"], ausgeblieben: ["Nicht erschienen, wird geprüft", "warn", "M8 4v5M8 11.500v.1"], fertig: ["Fertig, noch nicht eingeplant", "ink", "M3 8.500l3.200 3.200L13 5"], offen: ["Noch nicht gebaut", "leise", "M5 8h6"] };
+const STAND = { online: ["Online", "gut", "M3 8.500l3.200 3.200L13 5"], geplant: ["Überall eingeplant", "ink", "M8 4.500V8l2.500 2"], teilweise: ["Teils eingeplant, Rest folgt", "warn", "M8 4v5M8 11.500v.1"], wartet: ["Wartet auf dein Ja", "gelb", "M8 4v5M8 11.500v.1"], ja: ["Dein Ja ist da, wird eingeplant", "gut", "M3 8.500l3.200 3.200L13 5"], nein: ["Du hast Nein gesagt", "warn", "M5 5l6 6M11 5l-6 6"], ausgeblieben: ["Nicht erschienen, wird geprüft", "warn", "M8 4v5M8 11.500v.1"], fertig: ["Fertig, noch nicht eingeplant", "ink", "M3 8.500l3.200 3.200L13 5"], offen: ["Noch nicht gebaut", "leise", "M5 8h6"] };
+const standVon = p => ({ Freigabe: p.stand === "wartet" ? "ja" : p.stand, Ablehnung: "nein" })[p.online ? "" : urteil(p)] || p.stand;
 const standchip = (s, zusatz = "") => { const [t, f, p] = STAND[s] || STAND.offen; return `<span class="stand"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--${f})" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="7" stroke-width="1.500"/><path d="${p}"/></svg><span>${t}${zusatz}</span></span>`; };
 const oeffner = t => t.id || t.yt ? `data-folge="${esc(t.id || t.yt)}"${t.online ? "" : ` data-plan="${esc(t.zeit)}"`}` : `data-plan="${esc(t.zeit)}"`;
 
@@ -262,7 +263,7 @@ function hero() {
       <rect x="192" y="${370 - hoehe}" width="${2 * fw + 64 + (reihen > 2 ? 24 : 0)}" height="20" rx="4" fill="#f6f1e6"/><path d="M203 ${390 - hoehe}h${2 * fw + 42 + (reihen > 2 ? 24 : 0)}v6h-${2 * fw + 42 + (reihen > 2 ? 24 : 0)}z" fill="#a86400" opacity=".5"/>
       ${fenster}<path d="M268 402v-26q16-16 32 0v26z" fill="#1c2742"/><circle cx="294" cy="390" r="2" fill="#ffcf3f"/></g>
     <rect x="-1200" y="400" width="2800" height="30" fill="#121a2d"/><rect x="-1200" y="398" width="2800" height="5" fill="#f6f1e6"/><rect x="-1200" y="403" width="2800" height="13" fill="url(#band)"/></svg>
-    <div class="txt"><div class="marke">${icon("haus", 30)}Krumm Studio</div><div class="gross zahl">${z(gesamt)}</div><p>Aufrufe seit dem Start am 23. Dezember</p><p style="margin-top:8px;font-weight:650">${satz}</p></div></div>`;
+    <div class="txt"><div class="marke">${icon("haus", 30)}Schieflage</div><div class="gross zahl">${z(gesamt)}</div><p>Aufrufe seit dem Start am 23. Dezember</p><p style="margin-top:8px;font-weight:650">${satz}</p></div></div>`;
 }
 function zuwachs(p, was) {
   const v = D.verlauf.filter(x => x[was]?.[p] != null && x.tag < iso(jetzt())); if (v.length < 2) return null;      // nur abgeschlossene Tage
@@ -331,7 +332,7 @@ function kalender() {
   return kopf("Kalender", `${da} fertige Folgen kommen noch, ${offen} Plätze sind noch leer`) +
     `<div class="tage">${keys.map(k => `<button class="tagk ${k === h ? "heute" : ""}" data-tag="${k}" aria-label="${esc(tagName(mittag(k)))}, ${tage[k].length} Folgen">${wtag(mittag(k))}<b>${tagnr(mittag(k))}</b><span class="p">${tage[k].map(t => `<i class="${!t.online && t.stand === "offen" ? "off" : ""}"></i>`).join("")}</span></button>`).join("")}</div>
     <p class="klein leise">Voller Punkt: Folge ist fertig. Leerer Punkt: Platz ist noch frei.</p>` +
-    keys.map(k => `<div class="tag" id="t-${k}"><h2>${tagName(mittag(k))}</h2><div class="feld">${tage[k].map(t => `<button class="termin" ${oeffner(t)}><span class="zahl" style="font-size:17px">${uhr(t.zeit)}</span>${t.stand === "offen" ? '<span class="bild"><span class="leer frei">+</span></span>' : bild(t.yt, "")}<span><span style="font-weight:650;line-height:1.25;display:block">${esc(t.titel)}</span>${t.online ? standchip("online", `, ${z(alle(t))} Aufrufe`) : standchip(t.stand)}</span></button>`).join("")}</div></div>`).join("");
+    keys.map(k => `<div class="tag" id="t-${k}"><h2>${tagName(mittag(k))}</h2><div class="feld">${tage[k].map(t => `<button class="termin" ${oeffner(t)}><span class="zahl" style="font-size:17px">${uhr(t.zeit)}</span>${t.stand === "offen" ? '<span class="bild"><span class="leer frei">+</span></span>' : bild(t.yt, "")}<span><span style="font-weight:650;line-height:1.25;display:block">${esc(t.titel)}</span>${t.online ? standchip("online", `, ${z(alle(t))} Aufrufe`) : standchip(standVon(t))}</span></button>`).join("")}</div></div>`).join("");
 }
 
 // ------------------------------------------------------------------ Analyse
@@ -416,12 +417,13 @@ function pfZeile(f, p) {
 }
 function blatt(id, planZeit) {
   const f = D.folgen.find(x => x.id === id), p = D.plan.find(x => planZeit ? x.zeit === planZeit : id && x.yt === id), t = f || p; if (!t) return;
-  const wartet = !f && p.stand === "wartet";
+  const wartet = !f && p.stand === "wartet" && !urteil(p), stoppbar = !f && ["wartet", "geplant", "teilweise", "fertig"].includes(p.stand) && urteil(p) !== "Ablehnung";
   $("#blatt").innerHTML = `<div class="oben"><h3>${ARTEN[t.art] || "Folge"}</h3><button class="knopf" data-tu="zu">Schließen</button></div><div class="innen"><div>${film(id, t.titel)}</div><div>
     <h1 style="font-size:27px;margin-top:18px">${esc(t.titel)}</h1><p class="leise" style="margin-top:6px">${tagName(t.zeit)} um ${uhr(t.zeit)}${f?.dauer ? `, ${f.dauer} Sekunden` : ""}</p>
-    ${f ? `<div class="feld" style="margin-top:18px">${DREI.map(q => pfZeile(f, q)).join("")}</div>` : `<div class="feld pad" style="margin-top:18px">${standchip(p.stand)}<p class="klein leise" style="margin-top:8px">${p.stand === "offen" ? "Für diesen Platz gibt es noch keine fertige Folge." : `${p.yt && mediaVon(p.yt) ? "" : p.stand === "wartet" ? "" : "Das Video siehst du hier, sobald es online ist. "}`}</p></div>`}
+    ${f ? `<div class="feld" style="margin-top:18px">${DREI.map(q => pfZeile(f, q)).join("")}</div>` : `<div class="feld pad" style="margin-top:18px">${standchip(standVon(p))}<p class="klein leise" style="margin-top:8px">${p.stand === "offen" ? "Für diesen Platz gibt es noch keine fertige Folge." : `${p.yt && mediaVon(p.yt) ? "" : p.stand === "wartet" ? "" : "Das Video siehst du hier, sobald es online ist. "}`}</p></div>`}
     ${!wartet ? "" : mediaVon(p.yt)?.v ? `<button id="jaknopf" class="knopf haupt" style="margin-top:16px;width:100%" data-tu="ja" data-titel="${esc(t.titel)}" data-fassung="${esc(fassung(p))}" disabled>Erst ganz ansehen, dann Ja</button>` : '<p class="hinweis">Das Video zum Ansehen bekommst du im Chat. Dort kannst du auch gleich Ja sagen.</p>'}
-    <form id="wunsch" data-titel="${esc(t.titel)}" style="margin-top:22px"><label for="wtext"><h3>Wunsch oder Kritik zu dieser Folge</h3></label><textarea id="wtext" maxlength="1500" placeholder="Zum Beispiel: Die Stelle bei 0:20 ist zu langsam" style="margin:8px 0 10px"></textarea><button class="knopf">An Claude schicken</button><p class="klein leise" style="margin-top:8px">${VORSCHAU ? "In der Vorschau wird noch nichts verschickt." : "Wird übernommen, sobald der PC an ist."}</p></form></div></div>`;
+    ${stoppbar && fassung(p) ? `<button class="knopf" style="margin-top:10px;width:100%" data-tu="nein" data-titel="${esc(t.titel)}" data-fassung="${esc(fassung(p))}">Nein, nicht posten</button>${wartet ? "" : '<p class="klein leise" style="margin-top:8px">Die Folge ist schon eingeplant. Claude nimmt sie beim nächsten Lauf am PC raus. Eilt es, schreib es in den Chat.</p>'}` : ""}
+    <form id="wunsch" data-titel="${esc(t.titel)}" style="margin-top:22px"><label for="wtext"><h3>Wunsch oder Kritik zu dieser Folge</h3></label><textarea id="wtext" maxlength="1500" placeholder="Zum Beispiel: Die Stelle bei 0:20 ist zu langsam" style="margin:8px 0 10px"></textarea><button class="knopf">An Claude schicken</button><p class="klein leise" style="margin-top:8px">${VORSCHAU ? "In der Vorschau wird noch nichts verschickt." : "Claude übernimmt es beim nächsten Lauf am PC."}</p></form></div></div>`;
   // Ja gibt es nur für eine Fassung, die Marvin wirklich abgespielt hat
   $("#jaknopf") && $("#blatt video").addEventListener("timeupdate", e => {
     const v = e.target, j = $("#jaknopf"); if (!j?.disabled || !v.duration) return;
@@ -439,7 +441,7 @@ async function schicken(text) {
   if (VORSCHAU) { toast("Das ist die Vorschau, hier geht noch nichts raus. Schreib es mir einfach in den Chat."); return false; }
   const { data, error } = await sb.from("haus_auftraege").insert({ art: "inbox", text }).select("id,text,erstellt,erledigt");
   if (error) { toast(navigator.onLine ? "Das hat nicht geklappt: " + error.message : "Kein Netz, es wurde nichts verschickt."); return false; }
-  auftraege.push(...(data || [])); toast("Angekommen. Wird übernommen, sobald der PC an ist."); return true;
+  auftraege.push(...(data || [])); toast("Angekommen. Claude übernimmt es beim nächsten Lauf am PC."); return true;
 }
 
 // ------------------------------------------------------------------ Zeichnen und Bedienen
@@ -467,7 +469,8 @@ document.addEventListener("click", async e => {
   else if (d.tu === "neu") laden();
   else if (d.tu === "tabelle") { F.tabelle = !F.tabelle; zeichne(); }
   else if (d.tu === "analyse") { F.dia = d.pf; geh("analyse"); }
-  else if (d.tu === "ja") { b.disabled = true; if (await schicken(`Freigabe aus dem Krumm Studio: Ja für „${d.titel}“, ganz angesehene Fassung [${d.fassung}] darf wie geplant raus.`)) { zu(); zeichne(); } else b.disabled = false; }
+  else if (d.tu === "ja") { b.disabled = true; if (await schicken(`Freigabe aus dem Studio: Ja für „${d.titel}“, ganz angesehene Fassung [${d.fassung}] darf wie geplant raus.`)) { zu(); zeichne(); } else b.disabled = false; }
+  else if (d.tu === "nein") { if (!d.sicher) { d.sicher = 1; b.textContent = "Wirklich nicht posten? Nochmal tippen"; return; } b.disabled = true; if (await schicken(`Ablehnung aus dem Studio: Nein für „${d.titel}“, Fassung [${d.fassung}] nicht posten.`)) { zu(); zeichne(); } else b.disabled = false; }
   else if (d.tu === "eintragen") eintragen(d.pf);
   else if (d.tu === "geldein") geldEintragen();
   else if (d.tu === "raus") { await sb.auth.signOut(); }
@@ -481,7 +484,7 @@ function eintragen(p) {
 }
 document.addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target;
-  if (f.id === "wunsch") { const t = f.querySelector("textarea"); if (t.value.trim().length < 3) return t.focus(); if (await schicken(`Wunsch aus dem Krumm Studio zu „${f.dataset.titel}“: ${t.value.trim()}`)) t.value = ""; }
+  if (f.id === "wunsch") { const t = f.querySelector("textarea"); if (t.value.trim().length < 3) return t.focus(); if (await schicken(`Wunsch aus dem Studio zu „${f.dataset.titel}“: ${t.value.trim()}`)) t.value = ""; }
   if (f.id === "eigen") { const zahl = n => { const t = f.elements[n].value.replace(/\D/g, ""); return t ? +t : null; }, a = eigene(), w = { aufrufe: zahl("aufrufe"), follower: zahl("follower"), zeit: new Date().toISOString() }; if (w.aufrufe == null && w.follower == null) delete a[f.dataset.pf]; else a[f.dataset.pf] = w; merk.setz("eigene", a); zu(); zeichne(); }
   if (f.id === "geldf") { const b = parseFloat($("#geldwert").value.replace(/\./g, "").replace(",", ".")), a = eigene(); if (b >= 0) a.geld = { betrag: b, zeit: new Date().toISOString() }; else delete a.geld; merk.setz("eigene", a); zu(); zeichne(); }
   if (f.id === "login") { const { error } = await sb.auth.signInWithPassword({ email: $("#mail").value.trim(), password: $("#pw").value }); $("#lfehler").textContent = error ? (navigator.onLine ? "E-Mail oder Passwort stimmt nicht." : "Kein Netz.") : ""; if (!error) { $("#pw").value = ""; laden(); } }
@@ -511,11 +514,12 @@ async function laden() {
     if (!session) { if (!navigator.onLine && alt) { D = alt; offline = true; laedt = false; return zeichne(); } laedt = false; return anmeldenZeigen(); }
     merk.setz("konto", konto);
     if (!D && alt) { D = alt; zeichne(); }
-    const [i, a] = await Promise.all([sb.from("info").select("wert").eq("schluessel", "studio").maybeSingle(), sb.from("haus_auftraege").select("id,text,erstellt,erledigt").like("text", "%aus dem Krumm Studio%").order("id", { ascending: false }).limit(50)]);
+    const [i, a] = await Promise.all([sb.from("info").select("wert").eq("schluessel", "studio").maybeSingle(), sb.from("haus_auftraege").select("id,text,erstellt,erledigt").like("text", "%aus dem Studio%").order("id", { ascending: false }).limit(200)]);
     if (i.error) throw i.error;
     if (i.data?.wert) { D = i.data.wert; for (const p of D.plan) p.yt ||= p.titel; offline = false; merk.setz("stand-" + konto, D); }
     auftraege = a.data || [];
     try { await medienLaden(); } catch {}
+    for (const p of D?.plan || []) if (!MED[p.yt] && MED[p.titel]) MED[p.yt] = MED[p.titel];      // erst nach der Freigabe bekommt die Folge eine YouTube-Kennung
     if (!D) { $("#app").hidden = false; $("#login").hidden = true; $("#app").innerHTML = kopf("Noch keine Zahlen", "Der erste Abruf läuft in den nächsten 30 Minuten von selbst."); }
   } catch (f) { offline = !navigator.onLine || /fetch|network|load failed/i.test(f.message || ""); if (!D) { $("#app").hidden = false; $("#app").innerHTML = kopf("Gerade nicht erreichbar", offline ? "Kein Netz. Versuch es gleich noch einmal." : esc(f.message)) + '<button class="knopf" data-tu="neu">Noch einmal</button>'; } else if (!offline) toast("Neue Zahlen kamen nicht durch, du siehst den letzten Stand."); }
   laedt = false; const y = scrollY; if (!$("#blatt").open && !document.activeElement?.matches("#app input, #app select") || !D) { zeichne(); scrollTo(0, y); }

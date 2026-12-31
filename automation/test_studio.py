@@ -91,6 +91,13 @@ class T(unittest.TestCase):
         self.assertEqual([s.stand_von(x) for x in ("fertig, noch nicht online", "fertig, noch nicht eingeplant", "fertig, wartet auf Marvins Ja", "online seit gestern")],
                          ["fertig", "fertig", "wartet", "online"])
 
+    def test_freigabe_nur_fuer_die_fassung(self):
+        import freigaben
+        z = lambda i, x, von="u": {"id": i, "text": x, "erstellt": "2027-03-01T10:00:00Z", "von": von}
+        ja, nein = "Freigabe aus dem Studio: Ja für „Testfolge“, ganz angesehene Fassung [%s] darf wie geplant raus.", "Ablehnung aus dem Studio: Nein für „Testfolge“, Fassung [%s] nicht posten."
+        e = freigaben.entscheidungen([z(3, nein % ("a" * 12)), z(1, ja % ("a" * 12)), z(2, ja % ("b" * 12)), z(4, ja % ("c" * 12), None), z(5, "Wunsch aus dem Studio zu „Testfolge“: " + ja % ("d" * 12))])
+        self.assertEqual({k[1][0]: v["ja"] for k, v in e.items()}, {"a": False, "b": True})
+
     def test_tiktok_seite(self):
         daten = {"source": {"data": {"/embed/@x": {"userInfo": {"followerCount": 2, "heartCount": 3}, "videoList": [{"id": 5, "desc": "Test", "playCount": 6}]}}}}
         html = f'<script id="__FRONTITY_CONNECT_STATE__" type="application/json">{json.dumps(daten)}</script>'

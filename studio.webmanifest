@@ -1,19 +1,19 @@
 {
   "id": "/clips-pruefen/studio",
-  "name": "Krumm Studio",
-  "short_name": "Studio",
+  "name": "Schieflage",
+  "short_name": "Schieflage",
   "description": "Alle Kanäle, Folgen, Kalender und Zahlen auf einen Blick.",
   "lang": "de",
   "start_url": "studio.html",
-  "scope": "./",
+  "scope": "studio.html",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#121a2d",
   "theme_color": "#121a2d",
   "icons": [
-    { "src": "icons/clipwreck-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icons/clipwreck-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/clipwreck-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/clipwreck-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/studio-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/studio-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/studio-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/studio-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
