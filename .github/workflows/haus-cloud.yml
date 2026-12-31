@@ -10,33 +10,13 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  cloud:
+  probe:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       SUPABASE_SECRET: ${{ secrets.SUPABASE_SECRET }}
-      GEHIRN_LESEN: ${{ secrets.GEHIRN_LESEN }}
+      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
     steps:
       - uses: actions/checkout@v4
-      - name: Tests
-        working-directory: automation
-        run: python3 -m unittest test_haus_cloud.py
-      - name: Cloud-Teil schreiben
-        if: env.SUPABASE_SECRET != ''
-        working-directory: automation
-        run: python3 haus_cloud.py
-  studio:                       # eigener Job: ein Fehler hier hält das Haus nicht an
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      SUPABASE_SECRET: ${{ secrets.SUPABASE_SECRET }}
-      GEHIRN_LESEN: ${{ secrets.GEHIRN_LESEN }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Tests
-        working-directory: automation
-        run: python3 -m unittest test_studio.py
-      - name: Zahlen für das Krumm Studio (schreibt nur info.studio)
-        if: env.SUPABASE_SECRET != ''
-        working-directory: automation
-        run: python3 studio.py
+      - working-directory: automation
+        run: python3 probe_buffer.py
