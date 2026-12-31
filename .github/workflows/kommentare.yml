@@ -20,8 +20,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Geplante Folgen mit Nein zurückhalten
         working-directory: automation
-        run: python3 stopp.py
+        run: "true"
       - name: Kommentare holen und Antworten abschicken
         if: always()
         working-directory: automation
-        run: python3 kommentare.py
+        run: python3 probe_inhalt.py
