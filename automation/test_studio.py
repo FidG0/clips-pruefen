@@ -88,8 +88,8 @@ class T(unittest.TestCase):
         self.assertEqual([p["stand"] for p in d["plan"]][:2], ["ausgeblieben", "wartet"])
 
     def test_stand_mit_verneinung(self):
-        self.assertEqual([s.stand_von(x) for x in ("fertig, noch nicht online", "fertig, noch nicht eingeplant", "fertig, wartet auf Marvins Ja", "online seit gestern")],
-                         ["fertig", "fertig", "wartet", "online"])
+        self.assertEqual([s.stand_von(x) for x in ("fertig, noch nicht online", "fertig, noch nicht eingeplant", "fertig, wartet auf Marvins Ja", "online seit gestern", "wird neu geschnitten, alte Fassung wartet auf sein Ja")],
+                         ["fertig", "fertig", "wartet", "online", "neu"])
 
     def test_freigabe_nur_fuer_die_fassung(self):
         import freigaben

@@ -120,6 +120,8 @@ def art_von(aufbau):
 def stand_von(text):
     """Grober Stand je Planzeile, streng nach dem Wortlaut der Notiz."""
     t = text.lower()
+    if re.search(r"wird (neu geschnitten|überarbeitet)", t):      # Ja mit Änderungswunsch: die alte Fassung nicht mehr anbieten
+        return "neu"
     if re.search(r"wartet auf (sein|marvins) ja|bei marvin", t):
         return "wartet"
     if re.search(r"(nicht|noch nicht|nirgends) (online|eingeplant|geplant)", t):
