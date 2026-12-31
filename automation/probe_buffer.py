@@ -1,7 +1,14 @@
-"""Nur lesen: Aufbau der Kommentar-Schnittstelle von Buffer, Ergebnis privat nach info.studio_stopp_probe. Log ohne Inhalte."""
+"""Nur lesen: neueste Kommentare über Buffer, Ergebnis privat nach info.studio_stopp_probe. Log ohne Inhalte."""
+import json
 import lib
-b, sb = lib.Buffer(), lib.Supabase()
-T = "name kind ofType{name kind ofType{name kind ofType{name kind}}}"
-s = b.gql("{__schema{queryType{fields{name args{name type{%s}} type{%s}}} mutationType{fields{name args{name type{%s}}}} types{name kind enumValues{name} inputFields{name type{%s}} fields{name type{%s}} possibleTypes{name}}}}" % (T, T, T, T, T))["__schema"]
-sb.info_schreiben("studio_stopp_probe", {"q": s["queryType"], "m": [f for f in s["mutationType"]["fields"] if "ngagement" in f["name"]], "t": [t for t in s["types"] if not t["name"].startswith("__")]})
-print("ok")
+b, sb, aus = lib.Buffer(), lib.Supabase(), []
+for o in b.gql("query{account{organizations{id}}}")["account"]["organizations"]:
+    for k in b.gql("query{channels(input:{organizationId:%s}){id service}}" % json.dumps(o["id"]))["channels"]:
+        try:
+            d = b.gql("""query{engagementInboxByChannelIds(first:50,input:{organizationId:%s,channelIds:[%s],engagementType:comment,sort:[{field:publishedAt,direction:desc}]}){edges{node{
+              id status text publishedAt publicUrl isOwnEngagement parentId author{name username avatar} ... on Comment{postId postPublishedAt isHidden isDeleted}}}}}""" % (json.dumps(o["id"]), json.dumps(k["id"])))
+            aus.append([k["service"], [e["node"] for e in d["engagementInboxByChannelIds"]["edges"]]])
+        except Exception as e:
+            aus.append([k["service"], str(e)[:600]])
+sb.info_schreiben("studio_stopp_probe", aus)
+print("ok", [(a, len(x)) for a, x in aus])
