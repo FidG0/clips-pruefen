@@ -334,7 +334,7 @@ def main():
             return None
 
     yt = sicher("youtube", lambda: youtube(lib.YouTube.aus_supabase(sb)))
-    tt, faellig = None, not alt.get("tt_versuch") or jetzt - zeit(alt["tt_versuch"]) > dt.timedelta(hours=TT_ABSTAND_H)
+    tt, faellig = None, bool(ordner) or not alt.get("tt_versuch") or jetzt - zeit(alt["tt_versuch"]) > dt.timedelta(hours=TT_ABSTAND_H)
     if faellig:
         tt = sicher("tiktok", tiktok)
         alt["tt_versuch"] = jetzt.isoformat(timespec="seconds")
