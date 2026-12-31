@@ -19,4 +19,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - working-directory: automation
-        run: python3 probe_buffer.py
+        run: python3 stopp.py --probe
