@@ -338,7 +338,7 @@ const kTitel = k => D.folgen.find(f => f.id === k.folge)?.titel || k.titel || ""
 const kUnter = k => kTitel(k) ? `<p class="klein leise">Unter „${esc(kTitel(k))}“</p>` : "";
 const kText = k => k.text ? esc(k.text) : `<span class="leise">${PF[k.pf].name} verrät hier nicht, was in diesem Kommentar steht. Du siehst es nur im Video.</span>`;
 const kDirekt = k => k.pf === "youtube" && !matchMedia("(pointer: coarse)").matches;                      // nur YouTube am PC springt nachweislich bis zum Kommentar
-const kLink = k => kDirekt(k) ? k.url.replace(/\/watch\?v=([\w-]{11})&lc=/, "/shorts/$1?lc=") : k.url;
+const kLink = k => kDirekt(k) ? k.url.replace(/\/watch\?v=([\w-]{11})&lc=/, "/shorts/$1?lc=") : k.url.replace(/(instagram\.com\/(?:reel|p)\/[\w-]+)\/c\/.*$/, "$1/");   // mit /c/… öffnet Instagram am Handy nur die Startseite
 function kommentar(k, kurz) {
   const schief = meineAntworten(k).filter(a => ["fehler", "unklar"].includes(a.status)).slice(-1), url = sicher(k.url) ? kLink(k) : PF[k.pf].konto, sperre = kFehler(k), offen = istOffen(k);
   const zeile = (wer, t, zusatz) => `<div class="kant"><p class="klein" style="font-weight:700">${esc(wer)}</p><p>${esc(t)}</p>${zusatz || ""}</div>`;
