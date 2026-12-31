@@ -143,7 +143,7 @@ def main():
     sb, jetzt = lib.Supabase(), dt.datetime.now(UTC)
     plan = (sb.info_lesen("studio", {}) or {}).get("plan") or []
     if "--probe" in sys.argv:
-        yt, posts, aus = lib.YouTube.aus_supabase(sb), buffer_posts(lib.Buffer()), []
+        yt, posts, aus = lib.YouTube.aus_supabase(sb, pfad="youtube_krumm.json"), buffer_posts(lib.Buffer()), []
         for p in plan:
             if p["stand"] in ("geplant", "teilweise") and zeit(p["zeit"]) > jetzt:
                 vid = p.get("yt") or yt_suchen(yt, p)
@@ -157,7 +157,7 @@ def main():
     stand = sb.info_lesen("studio_stopp", {}) or {}
     liste = offen(entscheidungen(zeilen), stand, plan, sb.info_lesen("studio_medien", {}) or {}, jetzt)
     if any(p for _, p, _ in liste):
-        yt, b = lib.YouTube.aus_supabase(sb), lib.Buffer()
+        yt, b = lib.YouTube.aus_supabase(sb, pfad="youtube_krumm.json"), lib.Buffer()
         posts = buffer_posts(b)
     for nr, p, text in liste:
         fertig, text = stoppe(p, yt, b, posts) if p else (True, text)
