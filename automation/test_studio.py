@@ -124,5 +124,46 @@ class Fragen(unittest.TestCase):
                 f.frage_bauen(falsch[0], "?", "T", falsch[1], falsch[2], ansehen=falsch[3])
 
 
+class Stopp(unittest.TestCase):
+    P = {"titel": "Testfolge Kran", "zeit": "2027-03-11T13:00:00+01:00", "yt": "AAAAAAAAAA1"}
+
+    def test_nur_neuestes_nein_zur_gesehenen_fassung(self):
+        import stopp as st
+        med = {"AAAAAAAAAA1": {"f": "f1"}}
+        nein, ja = {"ja": False, "id": 5}, {"ja": True, "id": 5}
+        lauf = lambda k, e, erl={}, jetzt=JETZT: [(n, bool(p)) for n, p, _ in st.offen({k: e}, erl, [self.P], med, jetzt)]
+        self.assertEqual(lauf(("Testfolge Kran", "f1"), nein), [(5, True)])
+        self.assertEqual(lauf(("Testfolge Kran", "f1"), ja), [])
+        self.assertEqual(lauf(("Testfolge Kran", "alt"), nein), [(5, False)])
+        self.assertEqual(lauf(("Weg", "f1"), nein), [(5, False)])
+        self.assertEqual(lauf(("Testfolge Kran", "f1"), nein, {"5": {"fertig": True}}), [])
+        self.assertEqual(lauf(("Testfolge Kran", "f1"), nein, jetzt=JETZT + dt.timedelta(days=3)), [(5, False)])
+
+    def test_stoppt_und_wiederholt_bei_fehler(self):
+        import json as js
+        from unittest import mock
+        import stopp as st
+        status = {"privacyStatus": "private", "publishAt": "2027-03-11T12:00:00Z", "license": "youtube", "embeddable": True, "uploadStatus": "processed"}
+        gesendet = []
+
+        def roh(url, art="GET", daten=None, kopf=None, timeout=0):
+            if art == "PUT":
+                gesendet.append(js.loads(daten)["status"]); status.pop("publishAt")
+            return 200, {}, js.dumps({"items": [{"status": status, "snippet": {"title": "Der Kran, der nie umfällt"}}]}).encode()
+        post = lambda i, text, t: {"id": i, "text": text, "dueAt": t}
+        posts = {"tiktok": [post("t1", "Der Kran, der nie umfällt\nText", "2027-03-11T12:00:00.000Z"), post("t2", "Ein Tunnel", "2027-03-11T12:00:00.000Z")], "instagram": []}
+        b = mock.Mock(); b.gql.return_value = {"editPost": {"post": {"id": "t1", "status": "draft"}}}
+        with mock.patch.object(st.lib, "_roh", roh):
+            fertig, text = st.stoppe(self.P, mock.Mock(), b, posts)
+            self.assertTrue(fertig); self.assertIn("YouTube: gestoppt. TikTok: gestoppt. Instagram: bei Buffer nichts", text)
+            self.assertEqual(gesendet, [{"privacyStatus": "private", "license": "youtube", "embeddable": True, "selfDeclaredMadeForKids": False}])
+            self.assertEqual(b.gql.call_args[0][1]["i"], {"id": "t1", "text": posts["tiktok"][0]["text"], "saveToDraft": True})
+            b.gql.return_value = {"editPost": {"message": "geht nicht"}}
+            self.assertFalse(st.stoppe(self.P, mock.Mock(), b, posts)[0])
+        with mock.patch.object(st.lib, "_roh", side_effect=RuntimeError("HTTP 403 bei x")):
+            fertig, text = st.stoppe(self.P, mock.Mock(), b, {"tiktok": [], "instagram": []})
+            self.assertTrue(fertig); self.assertIn("Claude nimmt sie am PC raus", text)
+
+
 if __name__ == "__main__":
     unittest.main()

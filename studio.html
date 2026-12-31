@@ -223,7 +223,7 @@ const urteil = p => auftraege.filter(a => /^(Freigabe|Ablehnung) aus dem Studio/
 const kritik = p => auftraege.some(a => a.text.startsWith("Wunsch") && a.text.includes(`„${p.titel}“`));
 const wartend = () => D.plan.filter(p => p.stand === "wartet" && !urteil(p));
 // Fragen aller Threads: je Frage eine Zeile info.studio_frage_*, die Antwort gilt nur für die gesehene Fassung
-let FRAGEN = [], FM = {}, pcZeit = 0;
+let FRAGEN = [], FM = {}, pcZeit = 0, STOPP = {};
 const pcAn = () => Date.now() - pcZeit < 4 * 6e4;
 const antwortZu = q => auftraege.filter(a => a.text.startsWith(`Antwort aus dem Studio [${q.id}:${q.ver}#`)).sort((a, b) => b.id - a.id)[0];
 const antwortText = a => a.text.replace(/^[^\]]*\]: /, "").replace(/ \(Frage: [\s\S]*$/, "");
@@ -306,7 +306,7 @@ const weg = a => a.erledigt ? "Auf dem PC angekommen" : pcAn() ? "Gespeichert, g
 function antworten() {                                            // was mit den letzten Antworten passiert ist
   const neu = t => jetzt() - Date.parse(t) < 24 * H, l = [];
   for (const q of FRAGEN) { const a = antwortZu(q); if (q.status === "zu" ? neu(q.zu) : a) l.push([q.zu || a.erstellt, q.frage, a ? antwortText(a) : "", q.status === "zu" ? q.ergebnis : weg(a), q.status === "offen" ? q.id : ""]); }
-  for (const a of auftraege) { const m = a.text.match(/^(Freigabe|Ablehnung) aus dem Studio: (?:Ja|Nein) für „(.+?)“,/); if (m && neu(a.erstellt)) l.push([a.erstellt, m[2], m[1] === "Freigabe" ? "Ja" : "Nein", weg(a), ""]); }
+  for (const a of auftraege) { const m = a.text.match(/^(Freigabe|Ablehnung) aus dem Studio: (?:Ja|Nein) für „(.+?)“,/); if (m && neu(a.erstellt)) l.push([a.erstellt, m[2], m[1] === "Freigabe" ? "Ja" : "Nein", STOPP[a.id]?.text || weg(a), ""]); }
   return l.length ? `<section><div class="kopfz"><h2>Deine Antworten</h2></div><div class="feld">${l.sort((a, b) => Date.parse(b[0]) - Date.parse(a[0])).map(([, f, a, s, id]) => `<div class="antwort"><p class="klein leise">${esc(f)}</p>${a ? `<p style="font-weight:700">${esc(a)}</p>` : ""}<p class="klein">${esc(s)}</p>${id ? `<button class="textknopf" data-frage="${esc(id)}">Antwort ändern</button>` : ""}</div>`).join("")}</div></section>` : "";
 }
 function start() {
@@ -437,7 +437,7 @@ function blatt(id, planZeit) {
     <h1 style="font-size:27px;margin-top:18px">${esc(t.titel)}</h1><p class="leise" style="margin-top:6px">${tagName(t.zeit)} um ${uhr(t.zeit)}${f?.dauer ? `, ${f.dauer} Sekunden` : ""}</p>
     ${f ? `<div class="feld" style="margin-top:18px">${DREI.map(q => pfZeile(f, q)).join("")}</div>` : `<div class="feld pad" style="margin-top:18px">${standchip(standVon(p))}<p class="klein leise" style="margin-top:8px">${p.stand === "offen" ? "Für diesen Platz gibt es noch keine fertige Folge." : `${p.yt && mediaVon(p.yt) ? "" : p.stand === "wartet" ? "" : "Das Video siehst du hier, sobald es online ist. "}`}</p></div>`}
     ${!wartet ? "" : mediaVon(p.yt)?.v ? `<button id="jaknopf" class="knopf haupt" style="margin-top:16px;width:100%" data-tu="ja" data-titel="${esc(t.titel)}" data-fassung="${esc(fassung(p))}" disabled>Erst ganz ansehen, dann Ja</button>` : '<p class="hinweis">Das Video zum Ansehen bekommst du im Chat. Dort kannst du auch gleich Ja sagen.</p>'}
-    ${stoppbar && fassung(p) ? `<button class="knopf" style="margin-top:10px;width:100%" data-tu="nein" data-titel="${esc(t.titel)}" data-fassung="${esc(fassung(p))}">Nein, nicht posten</button>${wartet ? "" : '<p class="klein leise" style="margin-top:8px">Die Folge ist schon eingeplant. Claude nimmt sie beim nächsten Lauf am PC raus. Eilt es, schreib es in den Chat.</p>'}` : ""}
+    ${stoppbar && fassung(p) ? `<button class="knopf" style="margin-top:10px;width:100%" data-tu="nein" data-titel="${esc(t.titel)}" data-fassung="${esc(fassung(p))}">Nein, nicht posten</button>${wartet ? "" : '<p class="klein leise" style="margin-top:8px">Die Folge ist schon eingeplant. Ein Nein hält auf, was über Buffer geplant ist (Instagram und die meisten TikToks), nach höchstens etwa 30 Minuten und auch ohne PC. Für YouTube und direkt bei TikTok geplante Folgen braucht Claude den PC.</p>'}` : ""}
     <form id="wunsch" data-titel="${esc(t.titel)}" style="margin-top:22px"><label for="wtext"><h3>Wunsch oder Kritik zu dieser Folge</h3></label><textarea id="wtext" maxlength="1500" placeholder="Zum Beispiel: Die Stelle bei 0:20 ist zu langsam" style="margin:8px 0 10px"></textarea><button class="knopf">An Claude schicken</button><p class="klein leise" style="margin-top:8px">${VORSCHAU ? "In der Vorschau wird noch nichts verschickt." : "Claude übernimmt es beim nächsten Lauf am PC."}</p></form></div></div>`;
   // Ja gibt es nur für eine Fassung, die Marvin wirklich abgespielt hat
   $("#jaknopf") && $("#blatt video").addEventListener("timeupdate", e => {
@@ -543,14 +543,14 @@ async function medienLaden() {                                   // Titelbilder 
   MED = Object.fromEntries(Object.entries(m).map(([k, x]) => [k, { b: u[x.b], v: u[x.v], f: x.f }])); medienBis = Date.now() + 5 * H;
 }
 async function live() {                                          // Fragen, Antworten und PC-Herzschlag, alle 10 Sekunden solange die App offen ist
-  const [f, a, p] = await Promise.all([sb.from("info").select("schluessel,wert").like("schluessel", "studio_frage_%"), sb.from("haus_auftraege").select("id,text,erstellt,erledigt").like("text", "%aus dem Studio%").order("id", { ascending: false }).limit(200), sb.from("haus_stand").select("stand").eq("teil", "puls").maybeSingle()]);
+  const [f, a, p, s] = await Promise.all([sb.from("info").select("schluessel,wert").like("schluessel", "studio_frage_%"), sb.from("haus_auftraege").select("id,text,erstellt,erledigt").like("text", "%aus dem Studio%").order("id", { ascending: false }).limit(200), sb.from("haus_stand").select("stand").eq("teil", "puls").maybeSingle(), sb.from("info").select("wert").eq("schluessel", "studio_stopp").maybeSingle()]);
   if (f.error || a.error) return false;
-  const alt = JSON.stringify([FRAGEN, auftraege, pcAn()]);
+  const alt = JSON.stringify([FRAGEN, auftraege, pcAn(), STOPP]);
   const neu = (f.data || []).map(x => x.wert).filter(q => q?.id && Array.isArray(q.medien) && Array.isArray(q.optionen)).sort((x, y) => Date.parse(y.gestellt) - Date.parse(x.gestellt));
   const fehlt = [...new Set(neu.filter(q => q.status === "offen").flatMap(q => q.medien.flatMap(m => [m.p, m.b])))].filter(x => !(FM[x]?.bis > Date.now()));
   if (fehlt.length) { const { data } = await sb.storage.from("vorschau").createSignedUrls(fehlt, 6 * 3600); for (const x of data || []) if (x.signedUrl) FM[x.path] = { u: x.signedUrl, bis: Date.now() + 5 * H }; }
-  FRAGEN = neu; auftraege = a.data || []; if (p.data?.stand) pcZeit = Date.parse(p.data.stand);
-  return alt !== JSON.stringify([FRAGEN, auftraege, pcAn()]);
+  if (s.data?.wert) STOPP = s.data.wert; FRAGEN = neu; auftraege = a.data || []; if (p.data?.stand) pcZeit = Date.parse(p.data.stand);
+  return alt !== JSON.stringify([FRAGEN, auftraege, pcAn(), STOPP]);
 }
 const ruhig = () => !$("#blatt").open && !document.activeElement?.matches("#app input, #app select");
 async function laden() {
